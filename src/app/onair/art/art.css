@@ -1,0 +1,107 @@
+/*
+ * /onair 장면 그림 전용 스타일. 모든 선택자는 .oap-art 접두(전역 누수 없음).
+ *  - 움직임은 transform·opacity 만. 느리고 작게, 장면당 1~3개.
+ *  - prefers-reduced-motion: reduce 에서는 전부 멈춘다(모양·색은 그대로).
+ *  - 회전·흔들림은 부품에서 축을 (0,0)으로 옮겨 두었으므로 transform-origin: 0 0.
+ */
+
+.oap-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 지연(같은 움직임을 엇갈리게) */
+.oap-art .oap-art-d2 { animation-delay: -1.7s !important; }
+.oap-art .oap-art-d3 { animation-delay: -3.1s !important; }
+
+/* 김이 오름 */
+@keyframes oap-art-steam {
+  0% { transform: translateY(2px); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(-7px); opacity: 0; }
+}
+.oap-art .oap-art-steam { animation: oap-art-steam 4.6s ease-out infinite; }
+
+/* 볕 띠 — 아주 천천히 밝아졌다 옅어짐 + 1px 흔들림 */
+@keyframes oap-art-sway {
+  0%, 100% { opacity: 1; transform: translateX(0); }
+  50% { opacity: 0.78; transform: translateX(1.5px); }
+}
+.oap-art .oap-art-sway { animation: oap-art-sway 9s ease-in-out infinite; }
+
+/* 빛 숨쉬기(가로등·간판·충전등) */
+@keyframes oap-art-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.62; }
+}
+.oap-art .oap-art-breathe { animation: oap-art-breathe 4s ease-in-out infinite; }
+
+/* 브레이크등 맥박 */
+@keyframes oap-art-pulse {
+  0%, 100% { opacity: 1; }
+  45% { opacity: 0.5; }
+}
+.oap-art .oap-art-pulse { animation: oap-art-pulse 2.4s ease-in-out infinite; }
+
+/* 모니터 빛 떨림(아주 작게) */
+@keyframes oap-art-flicker {
+  0%, 100% { opacity: 1; }
+  20% { opacity: 0.86; }
+  24% { opacity: 0.97; }
+  60% { opacity: 0.9; }
+}
+.oap-art .oap-art-flicker { animation: oap-art-flicker 5.5s linear infinite; }
+
+/* 커서 깜빡임 */
+@keyframes oap-art-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+.oap-art .oap-art-blink { animation: oap-art-blink 1.1s steps(1, end) infinite; }
+
+/* 반짝(먼지·별·송신탑 등) */
+@keyframes oap-art-twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+.oap-art .oap-art-twinkle { animation: oap-art-twinkle 5s ease-in-out infinite; }
+
+/* 나뭇잎·커튼 흔들림 — 부모가 축을 (0,0)으로 옮겨 둔다 */
+@keyframes oap-art-leaf {
+  0%, 100% { transform: rotate(-1.4deg); }
+  50% { transform: rotate(1.4deg); }
+}
+.oap-art .oap-art-leaf { transform-origin: 0 0; animation: oap-art-leaf 6s ease-in-out infinite; }
+
+@keyframes oap-art-curtain {
+  0%, 100% { transform: skewX(0deg) scaleX(1); }
+  50% { transform: skewX(-4deg) scaleX(1.06); }
+}
+.oap-art .oap-art-curtain { transform-origin: 0 0; animation: oap-art-curtain 7s ease-in-out infinite; }
+
+/* 선풍기 날개 회전 */
+@keyframes oap-art-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.oap-art .oap-art-spin { transform-origin: 0 0; animation: oap-art-spin 1.6s linear infinite; }
+
+/* 구름 흐름 */
+@keyframes oap-art-drift {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(8px); }
+}
+.oap-art .oap-art-drift { animation: oap-art-drift 24s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .oap-art,
+  .oap-art * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

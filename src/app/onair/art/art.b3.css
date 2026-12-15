@@ -1,0 +1,52 @@
+/* 한솔 씨의 하루(20대 편) 그림 전용 움직임. 모든 선택자는 .oap-art 접두. transform·opacity 만.
+ * 회전·흔들림은 부모 g 가 축을 (0,0)으로 옮겨 두고 안쪽 g 를 돌린다(transform-origin: 0 0).
+ * prefers-reduced-motion: reduce 에서는 전부 멈춘다. */
+
+/* 입김 — 입 앞에서 피어나 옆으로 흩어진다 */
+@keyframes oap-art-b3-breath {
+  0% { transform: translate(0, 0) scale(0.45); opacity: 0; }
+  25% { opacity: 0.9; }
+  100% { transform: translate(6px, -6px) scale(1.3); opacity: 0; }
+}
+.oap-art .oap-art-b3-breath { transform-origin: 0 0; animation: oap-art-b3-breath 3.4s ease-out infinite; }
+
+/* 눈발 — 천천히 비스듬히 내려온다 */
+@keyframes oap-art-b3-snow {
+  0% { transform: translate(0, -10px); opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate(5px, 14px); opacity: 0; }
+}
+.oap-art .oap-art-b3-snow { animation: oap-art-b3-snow 7s linear infinite; }
+
+/* 알림 배너가 살짝 내려옴(아주 작게) */
+@keyframes oap-art-b3-drop {
+  0% { transform: translateY(-3px); opacity: 0; }
+  8% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+.oap-art .oap-art-b3-drop { animation: oap-art-b3-drop 9s ease-out infinite; }
+
+/* 빨랫줄의 수건·목도리 끝 — 위 끝을 축으로 느리게 흔들림 */
+@keyframes oap-art-b3-swing {
+  0%, 100% { transform: rotate(-2.4deg); }
+  50% { transform: rotate(2.4deg); }
+}
+.oap-art .oap-art-b3-swing { transform-origin: 0 0; animation: oap-art-b3-swing 5.5s ease-in-out infinite; }
+
+/* 날리는 목도리 끝 — 빠르고 작게 */
+@keyframes oap-art-b3-flutter {
+  0%, 100% { transform: rotate(-5deg) scaleX(1); }
+  50% { transform: rotate(4deg) scaleX(0.94); }
+}
+.oap-art .oap-art-b3-flutter { transform-origin: 0 0; animation: oap-art-b3-flutter 0.9s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .oap-art .oap-art-b3-breath,
+  .oap-art .oap-art-b3-snow,
+  .oap-art .oap-art-b3-drop,
+  .oap-art .oap-art-b3-swing,
+  .oap-art .oap-art-b3-flutter {
+    animation: none !important;
+  }
+}
