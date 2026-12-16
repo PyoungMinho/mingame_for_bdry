@@ -99,6 +99,16 @@ function paste(w: W, el: W, text: string): void {
   Object.defineProperty(ev, "clipboardData", { value: { getData: (t: string) => (t === "text/plain" ? text : ""), files: [], types: ["text/plain"] } });
   el.dispatchEvent(ev);
 }
+/**
+ * 오늘(기기 로컬 날짜)부터 n일 뒤(YYYY-MM-DD). 예외 만료일은 내일~90일 안만 받으므로(EXCEPTION_MAX_DAYS)
+ * 날짜를 글자로 박아 두면 그날이 지나는 순간 이 시험이 깨진다 — 페이지와 같은 시계(todayLocal)에서 센다.
+ */
+function daysFromToday(n: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  const p2 = (x: number): string => String(x).padStart(2, "0");
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+}
 /** React 제어 입력칸에 값 넣기(네이티브 setter + input 이벤트) */
 function typeInto(w: W, el: W, value: string): void {
   const proto = el.tagName === "TEXTAREA" ? w.HTMLTextAreaElement.prototype : w.HTMLInputElement.prototype;
@@ -186,7 +196,7 @@ describe("ISO-02 커밋된 PAGE.html 런타임 스파이 — 전 흐름", () => 
     const reason = form.querySelector("textarea, input[type='text']");
     const until_ = form.querySelector("input[type='date']");
     if (reason) typeInto(w, reason, "QA 시험: 정적 웹사이트로 의도된 공개");
-    if (until_) typeInto(w, until_, "2026-11-30");
+    if (until_) typeInto(w, until_, daysFromToday(30));
     await sleep(20);
     await click(w, "예외로 표시하기");
     await until(() => /예외 1건 적용/.test(w.document.querySelector("#app")?.textContent ?? ""), "예외 1건 적용");
