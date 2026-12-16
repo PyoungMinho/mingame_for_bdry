@@ -1,22 +1,23 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { MessageSquare } from 'lucide-react';
 import { SceneArt } from '../art';
 import { COPY } from '../copy';
 import { RollNumber } from '../lib/Roll';
 import type { ResultScreenProps } from './types';
 
-/** 마지막 편: ON AIR 불이 꺼지는 시간 → 천천히 어두워지는 시간(ms) */
-const OFF_MS = 800;
-const DARKEN_MS = 2200;
-/** 마지막 편이 아닐 때 짧게 어두워지는 시간(ms) */
+/** "퇴근하기" 뒤 어두워지는 시간(ms) */
 const QUICK_MS = 500;
+/** 방송 뒤 문자가 내려오기까지(ms) */
+const REACTION_MS = 1600;
 
 /** 화면이 뜬 뒤 "퇴근하기"를 받기 시작하기까지(ms). OnairApp 의 입력 무시 시간과 같다 */
 const ARM_MS = 500;
 
-/** 결과 카드. "퇴근하기" → (마지막 편이면 ON AIR 불 꺼짐 →) 어두워짐 → onLeave */
-export function ResultScreen({ weekday, programTitle, tapeLabel, ratingTenths, chiefLine, aired, last, onLeave, reducedMotion }: ResultScreenProps) {
-  const [step, setStep] = useState<'show' | 'off' | 'dark'>('show');
+/** 결과 카드. 시청률 → 작은 줄들(주문·흐름·자막) → (잠시 뒤) 방송 뒤 문자 카드. "퇴근하기" → 짧게 어두워짐 → onLeave */
+export function ResultScreen({ dayLabel, programTitle, tapeLabel, ratingTenths, chiefLine, aired, notes, retry, reaction, onLeave, reducedMotion }: ResultScreenProps) {
+  const [step, setStep] = useState<'show' | 'dark'>('show');
+  const [reactionOn, setReactionOn] = useState(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const leftRef = useRef(false);
   /** 화면이 뜬 직후에는 "퇴근하기"를 받지 않는다(꺼진 모양으로 바꾸지는 않는다) */
@@ -31,46 +32,51 @@ export function ResultScreen({ weekday, programTitle, tapeLabel, ratingTenths, c
         armedRef.current = true;
       }, ARM_MS),
     );
+    list.push(setTimeout(() => setReactionOn(true), reducedMotion ? 0 : REACTION_MS));
     return () => {
       list.forEach(clearTimeout);
       armedRef.current = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const leave = () => {
     if (step !== 'show' || leftRef.current || !armedRef.current) return;
     leftRef.current = true;
-    const finish = () => onLeaveRef.current();
-    if (reducedMotion) {
-      setStep('dark');
-      // 화면이 바뀐 직후 입력 무시 시간(OnairApp) 안에 onLeave 가 불리지 않게 짧은 경우와 같은 간격을 둔다
-      timers.current.push(setTimeout(finish, QUICK_MS + 60));
-    } else if (last) {
-      setStep('off');
-      timers.current.push(setTimeout(() => setStep('dark'), OFF_MS));
-      timers.current.push(setTimeout(finish, OFF_MS + DARKEN_MS + 60));
-    } else {
-      setStep('dark');
-      timers.current.push(setTimeout(finish, QUICK_MS + 60));
-    }
+    // OnairApp 의 입력 무시 시간 안에 onLeave 가 불리지 않게 어두워지는 시간보다 조금 더 기다린다
+    setStep('dark');
+    timers.current.push(setTimeout(() => onLeaveRef.current(), QUICK_MS + 60));
   };
 
-  const lit = step === 'show' || (step === 'dark' && !last);
   return (
     <div className="oap-screen oap-result" data-screen="Result">
       <div className="oap-result-card oap-rise">
-        <div className={`oap-onair oap-onair--static${lit ? '' : ' is-off'}`}>
+        <div className={`oap-onair oap-onair--static`}>
           <i aria-hidden /> {COPY.air.onair}
         </div>
         <p className="oap-result-head">
-          <b>{programTitle}</b>
-          {weekday} · {tapeLabel}
+          <b>
+            {programTitle}
+            {retry && <span className="oap-retry-mark">{COPY.result.retryMark}</span>}
+          </b>
+          {dayLabel} · {tapeLabel}
         </p>
         <p className="oap-result-label">{COPY.result.label}</p>
         <p className="oap-result-num">
           <RollNumber value={ratingTenths / 10} from={0} ms={1300} />
           <span>%</span>
         </p>
+        {notes.length > 0 && (
+          <ul className="oap-result-notes">
+            {notes.map((n) => (
+              <li key={n.label} className="oap-result-order">
+                <i className={n.good ? 'is-met' : ''} aria-hidden />
+                <span>{n.label}</span>
+                <b>{n.text}</b>
+              </li>
+            ))}
+          </ul>
+        )}
         <ul className="oap-result-thumbs" aria-label={COPY.result.aired}>
           {aired.map((v) => (
             <li key={v.id} className="oap-result-thumb">
@@ -96,7 +102,23 @@ export function ResultScreen({ weekday, programTitle, tapeLabel, ratingTenths, c
       <button type="button" className="oap-btn oap-btn--primary oap-result-btn" onClick={leave} disabled={step !== 'show'}>
         {COPY.result.leave}
       </button>
-      {step === 'dark' && <div className={`oap-blackout${last ? '' : ' oap-blackout--quick'}`} aria-hidden />}
+      {reactionOn && (
+        <div className="oap-reaction-wrap">
+          <div className="oap-memo oap-reaction" role="status">
+            <div className="oap-memo-head">
+              <div className="oap-avatar oap-avatar--icon">
+                <MessageSquare size={20} aria-hidden />
+              </div>
+              <div>
+                <b>{reaction.from}</b>
+                <span>{COPY.result.reactionMeta}</span>
+              </div>
+            </div>
+            <p className="oap-memo-text oap-reaction-text">{reaction.text}</p>
+          </div>
+        </div>
+      )}
+      {step === 'dark' && <div className="oap-blackout oap-blackout--quick" aria-hidden />}
     </div>
   );
 }

@@ -1,41 +1,59 @@
 'use client';
 
 /**
- * /onair 컨테이너 — reducer 하나로 화면을 바꾼다. 2판(2026-12-15).
+ * /onair 컨테이너 — reducer 하나로 화면을 바꾼다. 4판(2026-12-16): 편집 책상 · 장비 해금 · 재편집.
  *
  * 여기서만 하는 일(부수 효과): 저장 읽기(BOOT), season 이 바뀌면 저장(saveSeason), 설정 저장(savePrefs),
- * 씨앗·발급일 만들기(ISSUE 핸들러), 소리, ?host=1 읽기, 편집이 끝나면 잠시 뒤 방송으로 넘기기.
+ * 씨앗·발급일 만들기(ISSUE 핸들러), 소리, ?host=1 읽기. 방송은 편집 화면의 "방송 내보내기"(onAir)로만 시작한다.
  * reducer(state.ts)와 엔진(@/lib/onair)은 순수하게 둔다. 화면(screens/*)은 props 로 받은 것만 그린다.
  */
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
 import {
   CONTENT,
-  WEEKDAYS,
+  baitOf,
   buildAirCuts,
   buildCredits,
-  canPass,
+  buildReview,
+  chiefKept,
   chiefMemo,
   clearSeason,
+  dayLabelOf,
+  endBeatsOf,
   hostLine,
   isReady,
   loadPrefs,
   loadSeason,
   openStorage,
+  orderOutcomeOf,
+  orderState,
+  finaleCuts,
   planEnding,
   programRows,
   randomSeed,
+  rankOf,
+  reactionFor,
   resultChiefLine,
+  retriedRecord,
+  retryTarget,
+  reviewDue,
   saveSeason,
   savePrefs,
+  scandalRisk,
+  SCANDAL_TENTHS,
+  formatRating,
   seasonComplete,
   tapeLabelOf,
   toSceneView,
-  type PlayBand,
+  toolLevelOf,
+  weekOf,
+  weekSummary,
+  type DayId,
   type SceneId,
   type SceneView,
   type Season,
   type SlotIndex,
   type StorageLike,
+  type WeekIndex,
 } from '@/lib/onair';
 import { initialState, reducer, type Action, type Phase } from './state';
 import { useReducedMotion } from './lib/useReducedMotion';
@@ -50,6 +68,7 @@ import {
   PickScreen,
   PromptScreen,
   ResultScreen,
+  ReviewScreen,
   ScheduleScreen,
   ScreeningScreen,
   StoryScreen,
@@ -58,6 +77,7 @@ import {
   type ScreenChrome,
   type ScreeningPart,
 } from './screens';
+import type { DeskClip, DeskFeedback, DeskSlot } from './screens/types';
 
 /**
  * 화면(phase)이 바뀐 직후 주 버튼 입력을 무시하는 시간(ms).
@@ -65,8 +85,8 @@ import {
  */
 export const PHASE_INPUT_GUARD_MS = 500;
 
-/** 하루의 마지막 장면을 정한 뒤 방송으로 넘어가기까지(ms). 마지막 그림이 칸에 꽂히는 것을 보여 주는 시간 */
-export const EDIT_END_MS = 900;
+/** 편집 책상이 뜬 뒤 국장 카톡 알림 소리까지(ms) — 국장 지시 줄이 나타나는 때 */
+export const CHIEF_PING_MS = 900;
 
 /** 기기 날짜 'YYYY-MM-DD'(발급일 표시용, 이벤트 핸들러에서만 부른다) */
 function localDate(): string {
@@ -78,11 +98,6 @@ function localDate(): string {
 /** 화면 하나를 가리키는 키. 사원증의 입력과 발급 카드는 다른 화면으로 본다 */
 function phaseKeyOf(p: Phase): string {
   return p.name === 'idcard' ? `idcard:${p.mode}` : p.name;
-}
-
-/** 요일(끝난 편 수 → 월·화·수). 세 편을 다 했으면 수요일 */
-function weekdayOf(doneCount: number): string {
-  return WEEKDAYS[Math.min(Math.max(doneCount, 0), WEEKDAYS.length - 1)];
 }
 
 export function OnairApp() {
@@ -105,7 +120,7 @@ export function OnairApp() {
       storageRef.current = opened.storage;
       persistentRef.current = opened.persistent;
     }
-    const load = loadSeason(storageRef.current, CONTENT.scenes);
+    const load = loadSeason(storageRef.current, CONTENT);
     const prefs = loadPrefs(storageRef.current);
     savedSeason.current = load.kind === 'ok' ? load.season : null;
     savedSound.current = prefs.sound;
@@ -157,16 +172,19 @@ export function OnairApp() {
     const ev = f.event;
     let cue: SoundCue | null = null;
     switch (ev.type) {
-      case 'kept':
-      case 'swapped':
-      case 'chiefApplied':
-        cue = 'clack';
-        break;
-      case 'passed':
+      case 'placed':
+      case 'replaced':
         cue = 'tuk';
         break;
+      case 'removed':
+      case 'swapped':
+        cue = 'tick';
+        break;
+      case 'bait':
+        cue = ev.on ? 'click' : 'tick';
+        break;
       case 'full':
-      case 'mustKeep':
+      case 'locked':
         cue = 'tick';
         break;
       case 'pick':
@@ -178,31 +196,28 @@ export function OnairApp() {
     if (cue) sound.play(cue);
   }, [state.feedback, sound]);
 
-  // 하루의 마지막 장면까지 정했으면 잠시 뒤 방송으로(마지막 그림이 칸에 꽂히는 것을 보여 준 다음)
-  const editReady = state.phase.name === 'edit' && state.edit !== null && isReady(state.edit);
-  useEffect(() => {
-    if (!editReady) return;
-    const id = setTimeout(() => dispatch({ type: 'START_AIR' }), reducedMotion ? 300 : EDIT_END_MS);
-    return () => clearTimeout(id);
-  }, [editReady, reducedMotion]);
-
   // 상영 음악은 한 줄 화면이 시작되면 1초에 걸쳐 줄어 멈춘다. 상영을 떠나는 다른 길에서도 멈춘다
   const phaseName = state.phase.name;
   useEffect(() => {
     if (phaseName !== 'screening') sound.stopMusic(phaseName === 'prompt' ? 1000 : 200);
   }, [phaseName, sound]);
 
-  // 국장 카톡이 뜨면 알림 소리(카톡 창이 나타나는 때에 맞춰 조금 늦게)
-  const chiefShowing = state.phase.name === 'edit' && state.edit?.chief === 'showing';
+  // 편집 책상이 뜨면 한 번, 국장 지시 줄이 나타나는 때(0.9초 뒤)에 카톡 알림 소리
+  const editKey = state.phase.name === 'edit' && state.edit ? `${state.edit.day}:${state.edit.retry ? 'r' : ''}` : null;
   useEffect(() => {
-    if (!chiefShowing) return;
-    const id = setTimeout(() => sound.play('ping'), 450);
+    if (!editKey) return;
+    const id = setTimeout(() => sound.play('ping'), CHIEF_PING_MS);
     return () => clearTimeout(id);
-  }, [chiefShowing, sound]);
+  }, [editKey, sound]);
 
   // 화면마다 한 번 나는 소리: 방송 시작 세 음 / 크레딧 찰칵 + 마지막 줄 즈음 아주 작은 소리
   useEffect(() => {
     if (phaseName === 'air') sound.play('sting');
+    if (phaseName === 'review') {
+      // 도장이 찍히는 때(회의 화면이 뜬 뒤 약 1.4초)에 맞춰 한 번
+      const stamp = setTimeout(() => sound.play('clack'), 1400);
+      return () => clearTimeout(stamp);
+    }
     if (phaseName !== 'credits') return;
     sound.play('clack');
     const id = setTimeout(() => sound.play('soft'), 2200);
@@ -242,15 +257,16 @@ export function OnairApp() {
   };
   const { phase, season, edit } = state;
   // 엔딩 계획·방송 컷은 값이 바뀔 때만 다시 만든다(화면이 배열을 그대로 붙잡고 시간에 따라 돌기 때문)
-  const plan = useMemo(() => (season ? planEnding(season, CONTENT.scenes) : null), [season]);
+  const plan = useMemo(() => (season ? planEnding(season, CONTENT) : null), [season]);
   const airCuts = useMemo(() => (state.score ? buildAirCuts(state.score, CONTENT) : null), [state.score]);
+  const endBeats = useMemo(() => (state.score ? endBeatsOf(state.score) : null), [state.score]);
   const toItems = useMemo(
     () =>
       (ids: readonly SceneId[]): SceneItem[] => {
         const out: SceneItem[] = [];
         for (const id of ids) {
           const view = views.get(id);
-          if (view) out.push({ view, guest: CONTENT.days[view.band as PlayBand]?.guest ?? '' });
+          if (view) out.push({ view, guest: CONTENT.days[view.day]?.guest ?? '' });
         }
         return out;
       },
@@ -273,11 +289,21 @@ export function OnairApp() {
 
     case 'title': {
       const done = season ? season.episodes.length : 0;
+      // 세 편을 마치고 회의 전에 나갔으면 이어 하기는 회의로 간다 — 요약도 요일이 아니라 회의라고 적는다
+      const pendingReview = season ? reviewDue(season) : null;
       screen = (
         <TitleScreen
           {...chrome}
           hasSave={season !== null}
-          saveSummary={season ? (seasonComplete(season) ? COPY.title.saveComplete : COPY.title.saveSummary(weekdayOf(done), done)) : null}
+          saveSummary={
+            season
+              ? seasonComplete(season)
+                ? COPY.title.saveComplete
+                : pendingReview !== null
+                  ? COPY.title.saveReview(pendingReview + 1, done)
+                  : COPY.title.saveSummary(dayLabelOf(done), done)
+              : null
+          }
           corruptNotice={state.corruptNotice}
           onStart={primary(() => {
             sound.unlock();
@@ -324,35 +350,43 @@ export function OnairApp() {
       );
       break;
 
-    case 'schedule':
+    case 'schedule': {
       if (!season) break;
+      const n = season.episodes.length;
+      const toolNotice =
+        n === 2 ? { from: COPY.schedule.techName, text: COPY.schedule.toolNoticeOrder } : n === 4 ? { from: COPY.schedule.techName, text: COPY.schedule.toolNoticeCaption } : null;
       screen = (
         <ScheduleScreen
           {...chrome}
-          weekday={weekdayOf(season.episodes.length)}
+          dayLabel={dayLabelOf(n)}
           rows={programRows(season, CONTENT)}
-          chiefFirst={season.episodes.length === 0 ? CONTENT.chief.first : null}
-          doneCount={season.episodes.length}
+          chiefFirst={n === 0 ? CONTENT.chief.first : null}
+          week={weekSummary(season, weekOf(n))}
+          rank={rankOf(season)}
+          tools={toolLevelOf(season)}
+          toolNotice={toolNotice}
           storageNotice={!state.persistent && !state.storageNoticeDismissed}
-          onOpen={primary((band: PlayBand) => {
+          onOpen={primary((day: DayId) => {
             sound.play('click');
-            send({ type: 'OPEN_PROGRAM', band });
+            send({ type: 'OPEN_PROGRAM', day });
           })}
           onDismissNotice={() => send({ type: 'DISMISS_STORAGE_NOTICE' })}
         />
       );
       break;
+    }
 
     case 'tape': {
       if (!season || !edit) break;
-      const day = CONTENT.days[edit.band];
+      const day = CONTENT.days[edit.day];
       screen = (
         <StoryScreen
-          key={`tape-${edit.band}`}
+          key={`tape-${edit.day}`}
           {...chrome}
           variant="tape"
-          cuts={[{ art: 'tape', artText: tapeLabelOf(CONTENT, edit.band), lines: day.tape }]}
+          cuts={[{ art: 'tape', artText: tapeLabelOf(CONTENT, edit.day), lines: day.tape }]}
           lastHint={COPY.story.toEdit}
+          order={{ from: edit.order.from, text: edit.order.text }}
           onBack={() => send({ type: 'BACK_TO_SCHEDULE' })}
           onDone={() => send({ type: 'TAPE_DONE' })}
         />
@@ -360,54 +394,123 @@ export function OnairApp() {
       break;
     }
 
-    case 'edit':
+    case 'edit': {
       if (!season || !edit) break;
+      const done = season.episodes.length;
+      const clips: DeskClip[] = [];
+      for (const id of edit.scenes) {
+        const v = views.get(id);
+        if (!v) continue;
+        const at = edit.timeline.findIndex((e) => e?.sceneId === id);
+        clips.push({ id, time: v.time, title: v.title, line: v.line, bait: baitOf(id), slot: at >= 0 ? (at as SlotIndex) : null, chief: id === edit.chiefScene });
+      }
+      const slot = (i: number): DeskSlot => ({ clipId: edit.timeline[i]?.sceneId ?? null, bait: edit.timeline[i]?.bait ?? false });
+      const f = state.feedback;
+      let deskFeedback: DeskFeedback | null = null;
+      if (f && f.event.type !== 'pick' && f.event.type !== 'noop') {
+        const ev = f.event;
+        const at = 'slot' in ev ? ev.slot : ev.type === 'swapped' ? ev.b : undefined;
+        deskFeedback = at === undefined ? { seq: f.seq, event: ev.type } : { seq: f.seq, event: ev.type, slot: at };
+      }
       screen = (
         <EditScreen
-          key={`edit-${edit.band}`}
+          key={`edit-${edit.day}${edit.retry ? '-retry' : ''}`}
           {...chrome}
-          draft={edit}
-          views={views}
-          programTitle={CONTENT.programs[edit.band]}
-          tapeLabel={tapeLabelOf(CONTENT, edit.band)}
-          chiefMemo={chiefMemo(CONTENT.chief, edit.ordinal)}
-          canPass={canPass(edit)}
-          feedback={state.feedback}
-          onKeep={primary(() => send({ type: 'KEEP' }))}
-          onPass={primary(() => send({ type: 'PASS' }))}
-          onSwapInto={primary((slot: SlotIndex) => send({ type: 'SWAP_INTO', slot }))}
-          onChiefAccept={() => send({ type: 'CHIEF_ACCEPT' })}
-          onChiefIgnore={() => send({ type: 'CHIEF_IGNORE' })}
+          programTitle={CONTENT.days[edit.day].program}
+          tapeLabel={tapeLabelOf(CONTENT, edit.day)}
+          clips={clips}
+          timeline={[slot(0), slot(1), slot(2)]}
+          tools={edit.tools}
+          newTool={edit.retry ? null : done === 2 ? 'order' : done === 4 ? 'caption' : null}
+          order={{ from: edit.order.from, text: edit.order.text, state: orderState(edit) }}
+          chief={{ memo: chiefMemo(CONTENT.chief, edit.ordinal), kept: chiefKept(edit) }}
+          risk={edit.tools === 2 ? scandalRisk(edit) : null}
+          ready={isReady(edit)}
+          feedback={deskFeedback}
+          onPlace={primary((id: SceneId) => send({ type: 'PLACE', id }))}
+          onRemove={primary((id: SceneId) => send({ type: 'REMOVE', id }))}
+          onReplace={primary((slotIndex: SlotIndex, id: SceneId) => send({ type: 'REPLACE', slot: slotIndex, id }))}
+          onSwap={primary((a: SlotIndex, b: SlotIndex) => send({ type: 'SWAP', a, b }))}
+          onBait={primary((slotIndex: SlotIndex, on: boolean) => send({ type: 'BAIT', slot: slotIndex, on }))}
+          onAir={primary(() => send({ type: 'START_AIR' }))}
           onBack={() => send({ type: 'BACK_TO_SCHEDULE' })}
         />
       );
       break;
+    }
 
     case 'air':
-      if (!season || !edit || !airCuts) break;
-      screen = <AirScreen key={`air-${edit.band}`} {...chrome} programTitle={CONTENT.programs[edit.band]} cuts={airCuts} onDone={() => send({ type: 'AIR_DONE' })} />;
+      if (!season || !edit || !airCuts || !endBeats) break;
+      screen = (
+        <AirScreen
+          key={`air-${edit.day}${edit.retry ? '-retry' : ''}`}
+          {...chrome}
+          programTitle={CONTENT.days[edit.day].program}
+          cuts={airCuts}
+          endBeats={endBeats}
+          onDone={() => send({ type: 'AIR_DONE' })}
+        />
+      );
       break;
 
     case 'result': {
-      const last = season?.episodes[season.episodes.length - 1];
+      const last = season ? (state.lastAired !== null ? season.episodes[state.lastAired] : season.episodes[season.episodes.length - 1]) : undefined;
       if (!season || !last) break;
       const aired: SceneView[] = [];
       for (const id of last.aired) {
         const v = views.get(id);
         if (v) aired.push(v);
       }
+      const outcome = orderOutcomeOf(last, CONTENT);
+      const notes: { label: string; good: boolean; text: string }[] = [];
+      if (outcome) notes.push({ label: COPY.result.orderLabel, good: outcome.met, text: outcome.balloon.text });
+      if (last.flowTenths > 0) notes.push({ label: COPY.result.flowLabel, good: true, text: COPY.result.flowUp(formatRating(last.flowTenths)) });
+      else if (last.flowTenths < 0) notes.push({ label: COPY.result.flowLabel, good: false, text: COPY.result.flowDown(formatRating(-last.flowTenths)) });
+      if (last.baits > 0)
+        notes.push(
+          last.scandal
+            ? { label: COPY.result.captionLabel, good: false, text: COPY.result.baitScandal(formatRating(-SCANDAL_TENTHS)) }
+            : { label: COPY.result.captionLabel, good: true, text: COPY.result.baitSafe(last.baits) },
+        );
       screen = (
         <ResultScreen
-          key={`result-${last.band}`}
+          key={`result-${last.day}${last.retried ? '-retry' : ''}`}
           {...chrome}
-          weekday={weekdayOf(last.ordinal)}
-          programTitle={CONTENT.programs[last.band]}
-          tapeLabel={tapeLabelOf(CONTENT, last.band)}
+          dayLabel={dayLabelOf(last.ordinal)}
+          programTitle={CONTENT.days[last.day].program}
+          tapeLabel={tapeLabelOf(CONTENT, last.day)}
           ratingTenths={last.ratingTenths}
-          chiefLine={resultChiefLine(CONTENT.chief, last.ratingTenths, season.seed, last.band)}
+          chiefLine={resultChiefLine(CONTENT.chief, last.ratingTenths, season.seed, last.day)}
           aired={aired}
-          last={seasonComplete(season)}
+          notes={notes}
+          retry={last.retried}
+          reaction={reactionFor(last, CONTENT)}
           onLeave={primary(() => send({ type: 'RESULT_DONE' }))}
+        />
+      );
+      break;
+    }
+
+    case 'review': {
+      if (!season) break;
+      const week = reviewDue(season);
+      const review = week === null ? null : buildReview(season, CONTENT, week);
+      if (!review || week === null) break;
+      const target = retryTarget(season, week as WeekIndex);
+      const redone = retriedRecord(season, week as WeekIndex);
+      screen = (
+        <ReviewScreen
+          key={`review-${review.week}-${redone ? 'r' : ''}`}
+          {...chrome}
+          review={review}
+          last={seasonComplete(season)}
+          retry={target ? { tapeLabel: tapeLabelOf(CONTENT, target.day), ratingTenths: target.ratingTenths } : null}
+          retried={redone ? redone.day : null}
+          onRetry={primary(() => {
+            sound.play('click');
+            send({ type: 'RETRY_WEEK' });
+          })}
+          onDone={primary(() => send({ type: 'REVIEW_DONE' }))}
         />
       );
       break;
@@ -415,7 +518,7 @@ export function OnairApp() {
 
     case 'finale':
       if (!season) break;
-      screen = <StoryScreen key="finale" {...chrome} variant="finale" cuts={CONTENT.story.finale} lastHint="" onDone={() => send({ type: 'FINALE_DONE' })} />;
+      screen = <StoryScreen key="finale" {...chrome} variant="finale" cuts={finaleCuts(season, CONTENT)} lastHint="" onDone={() => send({ type: 'FINALE_DONE' })} />;
       break;
 
     case 'screening':

@@ -1,0 +1,54 @@
+/* 다은이의 하루(21세, 대학 2학년) 그림 전용 움직임. 모든 선택자는 .oap-art 접두. transform·opacity 만.
+ * 회전·흔들림은 부모 g 가 축을 (0,0)으로 옮겨 두고 안쪽 g 를 돌린다(transform-origin: 0 0).
+ * prefers-reduced-motion: reduce 에서는 전부 멈춘다(모양·색은 그대로). */
+
+/* 꽃잎이 비스듬히 흩날려 떨어짐 — 두 갈래(길이·흔들림이 다르게) */
+@keyframes oap-art-de-fall {
+  0% { transform: translate(-6px, -12px); opacity: 0; }
+  15% { opacity: 1; }
+  50% { transform: translate(4px, 2px); }
+  85% { opacity: 1; }
+  100% { transform: translate(10px, 16px); opacity: 0; }
+}
+.oap-art .oap-art-de-fall { animation: oap-art-de-fall 8s linear infinite; }
+
+@keyframes oap-art-de-fall2 {
+  0% { transform: translate(4px, -10px); opacity: 0; }
+  18% { opacity: 1; }
+  45% { transform: translate(-3px, 0); }
+  82% { opacity: 1; }
+  100% { transform: translate(8px, 14px); opacity: 0; }
+}
+.oap-art .oap-art-de-fall2 { animation: oap-art-de-fall2 9.5s linear infinite; }
+
+/* 큰 가지 흔들림(위 끝 축) — 아주 느리고 작게 */
+@keyframes oap-art-de-bough {
+  0%, 100% { transform: rotate(-0.8deg); }
+  50% { transform: rotate(0.9deg); }
+}
+.oap-art .oap-art-de-bough { transform-origin: 0 0; animation: oap-art-de-bough 7s ease-in-out infinite; }
+
+/* 나무 그림자가 아주 느리게 흔들림(옆으로 밀렸다 돌아옴) */
+@keyframes oap-art-de-shade {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(2.5px, 1px); }
+}
+.oap-art .oap-art-de-shade { animation: oap-art-de-shade 11s ease-in-out infinite; }
+
+/* 시계 숫자 깜빡 — 초가 넘어가듯 짧게 꺼졌다 켜짐 */
+@keyframes oap-art-de-tick {
+  0%, 86% { opacity: 1; }
+  88%, 96% { opacity: 0.35; }
+  100% { opacity: 1; }
+}
+.oap-art .oap-art-de-tick { animation: oap-art-de-tick 1s steps(1, end) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .oap-art .oap-art-de-fall,
+  .oap-art .oap-art-de-fall2,
+  .oap-art .oap-art-de-bough,
+  .oap-art .oap-art-de-shade,
+  .oap-art .oap-art-de-tick {
+    animation: none !important;
+  }
+}

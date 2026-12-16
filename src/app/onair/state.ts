@@ -1,10 +1,11 @@
 /**
- * /onair 상태 기계 — 화면 단계(phase), 액션, reducer. 2판(2026-12-15).
+ * /onair 상태 기계 — 화면 단계(phase), 액션, reducer. 4판(2026-12-16): 편집 책상 · 장비 해금 · 재편집.
  *
- * 흐름
+ * 흐름 (한 시즌 = 2주 × 월·수·금 = 6편)
  *  title → arrive(방송국 앞 컷) → idcard(사원증) → brief(편집실·국장 컷) → schedule(편성표)
- *  → tape(오늘의 원본 컷) → edit(하루 8장면 편집) → air(방송) → result(시청률·국장 한마디)
- *  → [1·2번째 편] schedule 로 / [3번째 편] finale(마지막 밤 컷 → 화면 꺼짐)
+ *  → tape(오늘의 원본 컷 + 이번 편의 주문) → edit(편집 책상: 8장 중 3장을 골라 올리고 "방송 내보내기") → air(방송) → result(시청률·국장 한마디·방송 뒤 문자)
+ *  → [월·수] schedule 로 / [금] review(주간 시청률 회의: 목표 달성 여부와 발령) → [1주차] schedule / [2주차] finale(마지막 밤 컷 → 화면 꺼짐)
+ *  재편집: review 에서 목표 미달이고 그 주 재편집을 안 썼으면 RETRY_WEEK → 가장 낮은 편으로 tape → edit → air → result → review(같은 주, 새 숫자)
  *  → screening(미방송분 상영) → prompt(한 줄) → pick(골라 넣기) → credits(크레딧)
  *
  * 규칙
@@ -17,26 +18,29 @@
  */
 import { CONTENT } from '@/lib/onair/content';
 import {
-  acceptChief,
   canOpenProgram,
   checkAge,
   checkNickname,
   finishEpisode,
-  ignoreChief,
   isReady,
-  keepScene,
   newDraft,
   newSeason,
   nextOrdinal,
-  passScene,
+  placeClip,
   planEnding,
+  removeClip,
+  replaceClip,
   resumePointOf,
+  retryTarget,
+  reviewDue,
   scoreEpisode,
   seasonComplete,
-  swapInto,
+  setBait,
+  swapSlots,
   togglePick,
+  toolLevelOf,
 } from '@/lib/onair';
-import type { ContentBundle, EditDraft, EditEvent, EditStep, EpisodeScore, LoadResult, PickEvent, PlayBand, SceneId, Season, SlotIndex } from '@/lib/onair/types';
+import type { ContentBundle, DayId, EditDraft, EditEvent, EditStep, EpisodeOrdinal, EpisodeScore, LoadResult, PickEvent, SceneId, Season, SlotIndex } from '@/lib/onair/types';
 
 /** 화면 단계 */
 export type Phase =
@@ -52,14 +56,16 @@ export type Phase =
   | { name: 'brief' }
   /** 편성표 */
   | { name: 'schedule' }
-  /** 오늘의 원본 컷(테이프). edit 초안이 반드시 있음 */
+  /** 오늘의 원본 컷(테이프). edit 초안이 반드시 있음(재편집이면 edit.retry) */
   | { name: 'tape' }
-  /** 편집 */
+  /** 편집 책상 */
   | { name: 'edit' }
   /** 방송(score 계산됨) */
   | { name: 'air' }
-  /** 편 결과(방금 끝난 편 = season.episodes 의 마지막) */
+  /** 편 결과(방금 끝난 편 = season.episodes[state.lastAired] — 재편집이면 마지막 편이 아닐 수 있다) */
   | { name: 'result' }
+  /** 주간 시청률 회의(그 주 세 편이 끝난 뒤 한 번). 보는 주는 reviewDue(season) */
+  | { name: 'review' }
   /** 마지막 밤 컷(content.story.finale) → 화면 꺼짐. 건너뛸 수 없다 */
   | { name: 'finale' }
   /** 미방송분 상영(+ 아직 오지 않은 장면) */
@@ -85,6 +91,8 @@ export interface AppState {
   edit: EditDraft | null;
   /** 방송 중인 편의 점수(START_AIR 때 계산) */
   score: EpisodeScore | null;
+  /** 방금 방송한 편의 ordinal(결과 화면이 보여 줄 기록). AIR_DONE 때 정해진다 */
+  lastAired: EpisodeOrdinal | null;
   /** 골라 넣기에서 고르는 중 */
   picks: readonly SceneId[];
   /** 사원증 입력칸 미리 채움(깨진 저장에서 읽은 값, "새 시즌" 때 이전 값) */
@@ -118,24 +126,28 @@ export type Action =
   | { type: 'DISMISS_STORAGE_NOTICE' }
   /** 저장(saveSeason)이 실패함(용량 초과 등) → persistent false, 편성표 안내를 다시 띄운다 */
   | { type: 'STORAGE_FAILED' }
-  /** 편성표에서 편(테이프)을 고름 → 오늘의 원본 컷. 초안을 새로 만든다 */
-  | { type: 'OPEN_PROGRAM'; band: PlayBand }
+  /** 편성표에서 편(테이프)을 고름 → 오늘의 원본 컷. 초안을 새로 만든다(주문은 시즌 씨앗으로 정해진다) */
+  | { type: 'OPEN_PROGRAM'; day: DayId }
   /** 오늘의 원본 컷 끝 → 편집 */
   | { type: 'TAPE_DONE' }
-  /** 편집·테이프 컷에서 ← (확인은 화면이 받는다) → 편성표. 초안은 버린다 */
+  /** 편집·테이프 컷에서 ← (확인은 화면이 받는다) → 편성표(재편집 중이면 회의). 초안은 버린다 */
   | { type: 'BACK_TO_SCHEDULE' }
-  /** 편집 조작 */
-  | { type: 'KEEP' }
-  | { type: 'PASS' }
-  | { type: 'SWAP_INTO'; slot: SlotIndex }
-  | { type: 'CHIEF_ACCEPT' }
-  | { type: 'CHIEF_IGNORE' }
-  /** 편집 끝(여덟 번째 장면까지 정했고 칸이 다 참) → 점수 계산 → 방송 */
+  /** 편집 책상 조작 */
+  | { type: 'PLACE'; id: SceneId }
+  | { type: 'REMOVE'; id: SceneId }
+  | { type: 'REPLACE'; slot: SlotIndex; id: SceneId }
+  | { type: 'SWAP'; a: SlotIndex; b: SlotIndex }
+  | { type: 'BAIT'; slot: SlotIndex; on: boolean }
+  /** "방송 내보내기"(세 칸이 다 찼을 때만) → 점수 계산 → 방송 */
   | { type: 'START_AIR' }
+  /** 주간 회의 "재편집"(목표 미달·그 주 미사용일 때만) → 가장 낮은 편의 재편집 초안으로 테이프 컷 */
+  | { type: 'RETRY_WEEK' }
   /** 방송 끝 → 편 기록(이때 저장) → 결과 */
   | { type: 'AIR_DONE' }
-  /** 결과 "퇴근하기" → 3편을 다 했으면 마지막 밤, 아니면 편성표 */
+  /** 결과 "퇴근하기" → 그 주 세 편이 끝났으면 주간 회의, 아니면 편성표 */
   | { type: 'RESULT_DONE' }
+  /** 주간 회의 끝 → reviewsSeen +1(저장) → 6편을 다 했으면 마지막 밤, 아니면 편성표(다음 주) */
+  | { type: 'REVIEW_DONE' }
   /** 마지막 밤 컷과 화면 꺼짐이 끝남 → 상영 */
   | { type: 'FINALE_DONE' }
   /** 상영 끝 → screeningSeen true(저장) → 한 줄 */
@@ -154,6 +166,7 @@ export const initialState: AppState = {
   season: null,
   edit: null,
   score: null,
+  lastAired: null,
   picks: [],
   prefill: { age: null, nickname: null },
   corruptNotice: false,
@@ -176,7 +189,7 @@ function applyEdit(state: AppState, step: EditStep): AppState {
 /** 시즌을 지우되 나이·별명은 다음 사원증 입력칸에 남긴다 */
 function cleared(state: AppState): AppState {
   const prefill = state.season ? { age: state.season.age, nickname: state.season.nickname } : state.prefill;
-  return { ...state, season: null, edit: null, score: null, picks: [], prefill, corruptNotice: false };
+  return { ...state, season: null, edit: null, score: null, lastAired: null, picks: [], prefill, corruptNotice: false };
 }
 
 /**
@@ -203,8 +216,9 @@ export function createReducer(content: ContentBundle): (state: AppState, action:
       case 'RESUME': {
         if (phase.name !== 'title' || !season) return state;
         const at = resumePointOf(season);
-        const base = { ...state, edit: null, score: null, corruptNotice: false };
+        const base = { ...state, edit: null, score: null, lastAired: null, corruptNotice: false };
         if (at === 'schedule') return { ...base, phase: { name: 'schedule' } };
+        if (at === 'review') return { ...base, phase: { name: 'review' } };
         if (at === 'finale') return { ...base, phase: { name: 'finale' } };
         if (at === 'prompt') return { ...base, picks: [], phase: { name: 'prompt' } };
         return { ...base, picks: season.picks ?? [], phase: { name: 'credits' } };
@@ -221,7 +235,7 @@ export function createReducer(content: ContentBundle): (state: AppState, action:
         if (!age.ok || !nick.ok) return state;
         return {
           ...state,
-          season: newSeason({ age: age.age, nickname: nick.nickname, seed: action.seed, issuedOn: action.issuedOn, version: content.version }),
+          season: newSeason({ age: age.age, nickname: nick.nickname, seed: action.seed, issuedOn: action.issuedOn, version: content.version }, content),
           edit: null,
           score: null,
           picks: [],
@@ -246,10 +260,21 @@ export function createReducer(content: ContentBundle): (state: AppState, action:
         return state.storageNoticeDismissed ? state : { ...state, storageNoticeDismissed: true };
 
       case 'OPEN_PROGRAM': {
-        if (phase.name !== 'schedule' || !season || !canOpenProgram(season, action.band)) return state;
+        if (phase.name !== 'schedule' || !season || !canOpenProgram(season, action.day)) return state;
+        // 주간 회의를 봐야 하는 동안에는 다음 편을 열 수 없다
+        if (reviewDue(season) !== null) return state;
         const ordinal = nextOrdinal(season);
         if (ordinal === null) return state;
-        return { ...state, edit: newDraft(scenes, action.band, ordinal), score: null, phase: { name: 'tape' } };
+        return { ...state, edit: newDraft(content, action.day, ordinal, season.seed, { tools: toolLevelOf(season) }), score: null, phase: { name: 'tape' } };
+      }
+
+      case 'RETRY_WEEK': {
+        if (phase.name !== 'review' || !season) return state;
+        const week = reviewDue(season);
+        const target = week === null ? null : retryTarget(season, week);
+        if (!target) return state;
+        const draft = newDraft(content, target.day, target.ordinal, season.seed, { tools: toolLevelOf(season), retry: true });
+        return { ...state, edit: draft, score: null, phase: { name: 'tape' } };
       }
 
       case 'TAPE_DONE':
@@ -258,40 +283,49 @@ export function createReducer(content: ContentBundle): (state: AppState, action:
 
       case 'BACK_TO_SCHEDULE':
         if ((phase.name !== 'edit' && phase.name !== 'tape') || !season) return state;
-        // 하루가 끝나 방송을 기다리는 동안은 나갈 수 없다(다 만든 편집을 버리지 않는다)
-        if (phase.name === 'edit' && edit && isReady(edit)) return state;
+        // 재편집 중이면 회의로 돌아간다(시즌은 그대로 — 재편집을 안 쓴 상태)
+        if (edit?.retry && reviewDue(season) !== null) return { ...state, edit: null, score: null, phase: { name: 'review' } };
         return { ...state, edit: null, score: null, phase: { name: 'schedule' } };
 
-      case 'KEEP':
+      case 'PLACE':
         if (phase.name !== 'edit' || !edit) return state;
-        return applyEdit(state, keepScene(edit));
-      case 'PASS':
+        return applyEdit(state, placeClip(edit, action.id));
+      case 'REMOVE':
         if (phase.name !== 'edit' || !edit) return state;
-        return applyEdit(state, passScene(edit));
-      case 'SWAP_INTO':
+        return applyEdit(state, removeClip(edit, action.id));
+      case 'REPLACE':
         if (phase.name !== 'edit' || !edit) return state;
-        return applyEdit(state, swapInto(edit, action.slot));
-      case 'CHIEF_ACCEPT':
+        return applyEdit(state, replaceClip(edit, action.slot, action.id));
+      case 'SWAP':
         if (phase.name !== 'edit' || !edit) return state;
-        return applyEdit(state, acceptChief(edit, scenes));
-      case 'CHIEF_IGNORE':
+        return applyEdit(state, swapSlots(edit, action.a, action.b));
+      case 'BAIT':
         if (phase.name !== 'edit' || !edit) return state;
-        return applyEdit(state, ignoreChief(edit));
+        return applyEdit(state, setBait(edit, action.slot, action.on));
 
       case 'START_AIR': {
         if (phase.name !== 'edit' || !edit || !season || !isReady(edit)) return state;
-        return { ...state, score: scoreEpisode(edit, scenes, season.seed), phase: { name: 'air' } };
+        return { ...state, score: scoreEpisode(edit, scenes, season.seed, edit.retry ? 1 : 0), phase: { name: 'air' } };
       }
 
       case 'AIR_DONE': {
         if (phase.name !== 'air' || !season || !edit || !state.score) return state;
-        // 이 순간에만 편을 기록한다. 넣지 않은 5장이 미방송분이 된다(결과 화면은 그 목록을 받지 않는다)
-        return { ...state, season: finishEpisode(season, edit, state.score), edit: null, score: null, phase: { name: 'result' } };
+        // 이 순간에만 편을 기록한다(재편집이면 그 편의 기록을 바꾼다). 올리지 않은 5장이 미방송분이 된다
+        const next = finishEpisode(season, edit, state.score);
+        const lastAired = next === season ? (season.episodes.length > 0 ? ((season.episodes.length - 1) as EpisodeOrdinal) : null) : edit.ordinal;
+        return { ...state, season: next, edit: null, score: null, lastAired, phase: { name: 'result' } };
       }
 
       case 'RESULT_DONE':
         if (phase.name !== 'result' || !season) return state;
+        if (reviewDue(season) !== null) return { ...state, phase: { name: 'review' } };
         return { ...state, phase: seasonComplete(season) ? { name: 'finale' } : { name: 'schedule' } };
+
+      case 'REVIEW_DONE': {
+        if (phase.name !== 'review' || !season || reviewDue(season) === null) return state;
+        const next: Season = { ...season, reviewsSeen: season.reviewsSeen + 1 };
+        return { ...state, season: next, phase: seasonComplete(next) ? { name: 'finale' } : { name: 'schedule' } };
+      }
 
       case 'FINALE_DONE':
         if (phase.name !== 'finale' || !season) return state;
@@ -307,14 +341,14 @@ export function createReducer(content: ContentBundle): (state: AppState, action:
 
       case 'TOGGLE_PICK': {
         if (phase.name !== 'pick' || !season) return state;
-        const plan = planEnding(season, scenes);
+        const plan = planEnding(season, content);
         const r = togglePick(state.picks, action.sceneId, plan.selectable);
         return { ...state, picks: r.picks, feedback: withFeedback(state, { type: 'pick', result: r.event }) };
       }
 
       case 'MAKE_CREDITS': {
         if (phase.name !== 'pick' || !season) return state;
-        const plan = planEnding(season, scenes);
+        const plan = planEnding(season, content);
         if (state.picks.length === 0 && plan.selectable.length > 0) return state;
         return { ...state, season: { ...season, picks: state.picks.slice() }, phase: { name: 'credits' } };
       }

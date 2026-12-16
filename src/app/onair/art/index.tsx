@@ -16,13 +16,19 @@
  * 그라디언트·클립 id 는 그림마다 useId 로 고유(같은 그림이 한 화면에 여러 장 떠도 충돌 없음).
  *
  * 파일 나눔(동시에 그려도 서로 건드리지 않게)
- *  - band2.tsx + B2S1~8.tsx + art.b2.css : 하늘이의 하루(10대)
- *  - band3.tsx + B3S1~8.tsx + art.b3.css : 한솔 씨의 하루(20대)
- *  - D1~D8.tsx : 김대리의 하루(30~59세) = b4-s01~08
+ *  - band2.tsx + B2S1~8.tsx + art.b2.css : 하늘이의 하루(17) = b2-s01~08
+ *  - band3.tsx + B3S1~8.tsx + art.b3.css : 한솔 씨의 하루(26) = b3-s01~08
+ *  - D1~D8.tsx : 김대리의 하루(34) = b4-s01~08
+ *  - daeun.tsx + DE1~8.tsx + art.daeun.css : 다은이의 하루(21) = b3-s09~16
+ *  - jung.tsx + JG1~8.tsx + art.jung.css : 정과장의 하루(43) = b4-s09~16
+ *  - lee.tsx + LE1~8.tsx + art.lee.css : 이부장의 하루(55) = b4-s17~24
  */
 import './art.css';
 import './art.b2.css';
 import './art.b3.css';
+import './art.daeun.css';
+import './art.jung.css';
+import './art.lee.css';
 import type { ComponentType } from 'react';
 import type { SceneId, StoryArt } from '@/lib/onair/types';
 import { StationArt } from './Station';
@@ -32,6 +38,9 @@ import { ChiefArt } from './Chief';
 import { TapeArt } from './Tape';
 import { BAND2_ART } from './band2';
 import { BAND3_ART } from './band3';
+import { DAEUN_ART } from './daeun';
+import { JUNG_ART } from './jung';
+import { LEE_ART } from './lee';
 import { D1Art } from './D1';
 import { D2Art } from './D2';
 import { D3Art } from './D3';
@@ -73,12 +82,25 @@ const BAND4_ART: Record<string, ArtComponent> = {
   'b4-s08': D8Art,
 };
 
-const ART: Record<string, ArtComponent> = { ...STORY_ART, ...BAND2_ART, ...BAND3_ART, ...BAND4_ART };
+const ART: Record<string, ArtComponent> = { ...STORY_ART, ...BAND2_ART, ...BAND3_ART, ...BAND4_ART, ...DAEUN_ART, ...JUNG_ART, ...LEE_ART };
 
-const dayIds = (band: 2 | 3 | 4): ArtId[] => Array.from({ length: 8 }, (_, i) => `b${band}-s0${i + 1}` as SceneId);
+/** 장면 ID 8개: b{band}-s{from}~s{from+7} */
+const dayIds = (band: 2 | 3 | 4, from = 1): ArtId[] => Array.from({ length: 8 }, (_, i) => `b${band}-s${String(from + i).padStart(2, '0')}` as SceneId);
 
-/** 모든 그림 id(검수 페이지용): 이야기 컷 5 + 하루 8 × 3 */
-export const ART_IDS: readonly ArtId[] = ['station', 'suite', 'chief', 'tape', 'suite-night', ...dayIds(2), ...dayIds(3), ...dayIds(4)];
+/** 모든 그림 id(검수 페이지용): 이야기 컷 5 + 하루 8 × 6 (나이 순: 하늘이·다은이·한솔 씨·김대리·정과장·이부장) */
+export const ART_IDS: readonly ArtId[] = [
+  'station',
+  'suite',
+  'chief',
+  'tape',
+  'suite-night',
+  ...dayIds(2),
+  ...dayIds(3, 9),
+  ...dayIds(3),
+  ...dayIds(4),
+  ...dayIds(4, 9),
+  ...dayIds(4, 17),
+];
 
 /** 그 id 의 그림이 실제로 있는가(없으면 빈 남색 판이 나온다) */
 export const hasArt = (id: string): boolean => Boolean(ART[id]);

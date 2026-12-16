@@ -1,32 +1,36 @@
-/** 편집 규칙(day.ts) — 진짜 콘텐츠의 세 하루로 돌린다. */
+/** 편집 규칙(day.ts) — 4판 편집 책상: 올리기·빼기·바꿔 넣기·순서 바꾸기·낚시 자막, 장비 단계, 주문 상태. 진짜 콘텐츠의 여섯 하루. */
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { CONTENT } from './content';
-import { MEMO_AT, SCENES_PER_DAY } from './constants';
+import { MEMO_AT, SCANDAL_RISK, SCENES_PER_DAY, TOOL_UNLOCK_AT } from './constants';
 import {
-  acceptChief,
   airOrder,
-  canPass,
-  currentSceneId,
+  baitCount,
+  chiefKept,
   dayScenes,
   emptyCount,
-  ignoreChief,
-  isDone,
   isReady,
-  keepScene,
-  lowestSlot,
   newDraft,
-  passScene,
-  remainingCount,
-  swapInto,
+  orderFor,
+  orderMet,
+  orderState,
+  placeClip,
+  removeClip,
+  replaceClip,
+  scandalRisk,
+  setBait,
+  swapSlots,
+  toolLevelFor,
   unairedOf,
 } from './day';
 import { apply, type Move } from './play.testkit';
-import type { EditDraft, PlayBand, SlotIndex } from './types';
+import type { DayId, EditDraft, Order, SceneId, SlotIndex, TimelineEntry, ToolLevel } from './types';
 
 const scenes = CONTENT.scenes;
-const BANDS: PlayBand[] = [2, 3, 4];
-const pts = (id: string) => scenes.find((s) => s.id === id)!.points;
+const DAYS: readonly DayId[] = CONTENT.dayOrder;
+const ids = (day: DayId) => dayScenes(scenes, day).map((s) => s.id);
+const draft = (day: DayId, tools: ToolLevel = 0, seed = 1) => newDraft(CONTENT, day, 0, seed, { tools });
+const tl = (d: EditDraft) => d.timeline.map((e) => (e ? e.sceneId : null));
 
 /** 깊은 동결: 입력을 바꾸면 strict 모드에서 throw 한다 */
 function deepFreeze<T>(o: T): T {
@@ -37,264 +41,339 @@ function deepFreeze<T>(o: T): T {
   return o;
 }
 
-const run = (d: EditDraft, moves: Move[]) => moves.reduce((x, m) => apply(x, m, scenes).draft, d);
-const K: Move = { t: 'keep' };
-const P: Move = { t: 'pass' };
-const S = (slot: number): Move => ({ t: 'swap', slot: slot as SlotIndex });
-const A: Move = { t: 'accept' };
-const I: Move = { t: 'ignore' };
+const run = (d: EditDraft, moves: Move[]) => moves.reduce((x, m) => apply(x, m).draft, d);
+const P = (id: string): Move => ({ t: 'place', id: id as SceneId });
 
-const weirdSlots = [3, -1, 1.5, 0.5, NaN, Infinity, -Infinity, 2.0000001] as unknown as SlotIndex[];
-const moveArb: fc.Arbitrary<Move> = fc.oneof(
-  { weight: 4, arbitrary: fc.constant(K) },
-  { weight: 4, arbitrary: fc.constant(P) },
-  { weight: 3, arbitrary: fc.integer({ min: 0, max: 2 }).map((s) => S(s)) },
-  { weight: 1, arbitrary: fc.constantFrom(...weirdSlots).map((s) => ({ t: 'swap', slot: s }) as Move) },
-  { weight: 2, arbitrary: fc.constant(A) },
-  { weight: 2, arbitrary: fc.constant(I) },
-);
+const weirdSlots = [3, -1, 1.5, NaN, Infinity, '1', null] as unknown as SlotIndex[];
+const slotArb = fc.oneof({ weight: 8, arbitrary: fc.constantFrom<SlotIndex>(0, 1, 2) }, { weight: 1, arbitrary: fc.constantFrom(...weirdSlots) });
+const moveArb = (day: DayId): fc.Arbitrary<Move> => {
+  const id = fc.oneof({ weight: 9, arbitrary: fc.constantFrom(...ids(day)) }, { weight: 1, arbitrary: fc.constantFrom<SceneId>('b9-s99' as SceneId, ids(day === 'kim' ? 'jung' : 'kim')[0]) });
+  return fc.oneof(
+    { weight: 4, arbitrary: id.map((x): Move => ({ t: 'place', id: x })) },
+    { weight: 2, arbitrary: id.map((x): Move => ({ t: 'remove', id: x })) },
+    { weight: 2, arbitrary: fc.tuple(slotArb, id).map(([slot, x]): Move => ({ t: 'replace', slot, id: x })) },
+    { weight: 2, arbitrary: fc.tuple(slotArb, slotArb).map(([a, b]): Move => ({ t: 'swap', a, b })) },
+    { weight: 2, arbitrary: fc.tuple(slotArb, fc.boolean()).map(([slot, on]): Move => ({ t: 'bait', slot, on })) },
+  );
+};
 
-/** 끝까지 마무리: 카톡은 무시, 넣고, 꽉 차면 넘긴다 */
-function finish(d: EditDraft, each: (x: EditDraft) => void = () => {}): EditDraft {
-  for (let g = 0; g < 50 && !isDone(d); g++) {
-    if (d.chief === 'showing') d = ignoreChief(d).draft;
-    else {
-      const k = keepScene(d);
-      d = k.event.type === 'full' ? passScene(d).draft : k.draft;
-    }
-    each(d);
-  }
-  return d;
-}
+describe('toolLevelFor — 장비 단계', () => {
+  it('끝낸 편 0·1 → 0, 2·3 → 1, 4~6 → 2 (TOOL_UNLOCK_AT = [2, 4])', () => {
+    expect(TOOL_UNLOCK_AT).toEqual([2, 4]);
+    expect([0, 1, 2, 3, 4, 5, 6].map(toolLevelFor)).toEqual([0, 0, 1, 1, 2, 2, 2]);
+    for (const x of [-1, NaN, 1.5]) expect(toolLevelFor(x)).toBe(0);
+  });
+});
 
 describe('newDraft', () => {
-  it('그 나이대의 8장을 하루 순서로, 빈칸 3개, cursor 0, 국장 pending', () => {
-    for (const b of BANDS) {
-      const d = newDraft(scenes, b, 1);
-      expect(d.scenes).toEqual(dayScenes(scenes, b).map((s) => s.id));
-      expect(d.scenes).toHaveLength(SCENES_PER_DAY);
-      expect(d.scenes.every((id) => id.startsWith(`b${b}-`))).toBe(true);
-      expect(d).toMatchObject({ band: b, ordinal: 1, cursor: 0, slots: [null, null, null], chief: 'pending' });
-    }
+  it.each(DAYS)('%s: 그 하루의 8장(하루 순서), 빈 타임라인, 국장 장면 = 다섯 번째, 주문은 orderFor, tools·retry', (day) => {
+    const d = newDraft(CONTENT, day, 4, 99, { tools: 2, retry: true });
+    expect(d.scenes).toEqual(ids(day));
+    expect(d.scenes).toHaveLength(SCENES_PER_DAY);
+    expect(d).toMatchObject({ day, ordinal: 4, timeline: [null, null, null], tools: 2, retry: true, chiefScene: ids(day)[MEMO_AT] });
+    expect(d.order).toBe(orderFor(CONTENT, day, 99));
+    expect(newDraft(CONTENT, day, 0, 1)).toMatchObject({ tools: 0, retry: false });
   });
 });
 
-describe('기본 조작', () => {
-  it('넣는다: 가장 앞 빈칸에 넣고 다음 장면으로', () => {
-    const d0 = newDraft(scenes, 4, 0);
-    const s1 = keepScene(d0);
-    expect(s1.event).toEqual({ type: 'kept', slot: 0, sceneId: 'b4-s01' });
-    expect(s1.draft.cursor).toBe(1);
-    const s2 = passScene(s1.draft);
-    expect(s2.event).toEqual({ type: 'passed', sceneId: 'b4-s02' });
-    const s3 = keepScene(s2.draft);
-    expect(s3.event).toEqual({ type: 'kept', slot: 1, sceneId: 'b4-s03' });
-  });
-
-  it('빈칸이 중간에 생긴 적은 없지만, swapInto 로 뒤 칸부터 넣어도 keep 은 가장 앞 빈칸으로', () => {
-    let d = newDraft(scenes, 4, 0);
-    d = swapInto(d, 2).draft; // 빈 칸 2에 넣기
-    expect(d.slots[2]?.sceneId).toBe('b4-s01');
-    const k = keepScene(d);
-    expect(k.event).toEqual({ type: 'kept', slot: 0, sceneId: 'b4-s02' });
-  });
-
-  it('꽉 차면 keep 은 full 이고 draft 는 같은 참조', () => {
-    const d = run(newDraft(scenes, 4, 0), [K, K, K]);
-    const s = keepScene(d);
-    expect(s.event).toEqual({ type: 'full' });
-    expect(s.draft).toBe(d);
-  });
-
-  it('꽉 찬 상태에서 swapInto: 빠진 장면을 out 으로', () => {
-    const d = run(newDraft(scenes, 4, 0), [K, K, K]);
-    const s = swapInto(d, 1);
-    expect(s.event).toEqual({ type: 'swapped', slot: 1, sceneId: 'b4-s04', out: 'b4-s02' });
-    expect(s.draft.slots[1]).toEqual({ sceneId: 'b4-s04', byChief: false });
-    expect(s.draft.cursor).toBe(4);
-  });
-
-  it('넘길 수 없으면 mustKeep, draft 그대로', () => {
-    // 앞 5장을 모두 넘기면(카톡 무시) 남은 3장 = 빈칸 3
-    const d = run(newDraft(scenes, 4, 0), [P, P, P, P, I, P]);
-    expect(d.cursor).toBe(5);
-    expect(remainingCount(d)).toBe(3);
-    expect(canPass(d)).toBe(false);
-    const s = passScene(d);
-    expect(s.event).toEqual({ type: 'mustKeep' });
-    expect(s.draft).toBe(d);
-  });
-});
-
-describe('국장 카톡', () => {
-  it('cursor 가 MEMO_AT 에 처음 닿을 때 showing, 떠 있는 동안 keep/pass/swap 은 noop(같은 참조)', () => {
-    const d = run(newDraft(scenes, 3, 0), [K, P, P, K]);
-    expect(d.cursor).toBe(MEMO_AT);
-    expect(d.chief).toBe('showing');
-    expect(canPass(d)).toBe(false);
-    for (const m of [K, P, S(0), S(1), S(2)]) {
-      const s = apply(d, m, scenes);
-      expect(s.event).toEqual({ type: 'noop' });
-      expect(s.draft).toBe(d);
-    }
-  });
-
-  it('MEMO_AT 전에는 accept/ignore 가 noop', () => {
-    const d = run(newDraft(scenes, 3, 0), [K, P]);
-    expect(acceptChief(d, scenes)).toEqual({ draft: d, event: { type: 'noop' } });
-    expect(ignoreChief(d)).toEqual({ draft: d, event: { type: 'noop' } });
-  });
-
-  it('수락: 빈칸이 있으면 가장 앞 빈칸에 byChief 로, 다음 장면으로', () => {
-    const d = run(newDraft(scenes, 2, 0), [K, P, P, P]);
-    const s = acceptChief(d, scenes);
-    expect(s.event).toEqual({ type: 'chiefApplied', slot: 1, sceneId: 'b2-s05', out: null });
-    expect(s.draft.slots[1]).toEqual({ sceneId: 'b2-s05', byChief: true });
-    expect(s.draft.chief).toBe('accepted');
-    expect(s.draft.cursor).toBe(MEMO_AT + 1);
-  });
-
-  it('수락: 꽉 찼으면 점수가 가장 낮은 칸과 바꾼다', () => {
-    // b4: s01(1) s02(10) s03(11) → 가장 낮은 칸 0
-    const d = run(newDraft(scenes, 4, 0), [K, K, K, P]);
-    const s = acceptChief(d, scenes);
-    expect(s.event).toEqual({ type: 'chiefApplied', slot: 0, sceneId: 'b4-s05', out: 'b4-s01' });
-  });
-
-  it('수락: 가장 낮은 점수가 같으면 앞 칸', () => {
-    // b2: s01(1) s02(9) s03(1) → 칸 0 과 2 가 1점 → 칸 0
-    const d = run(newDraft(scenes, 2, 0), [K, K, K, P]);
-    expect(pts('b2-s01')).toBe(pts('b2-s03'));
-    const s = acceptChief(d, scenes);
-    expect(s.event).toMatchObject({ type: 'chiefApplied', slot: 0, out: 'b2-s01' });
-    expect(lowestSlot(d, scenes)).toBe(0);
-  });
-
-  it('무시: 장면은 그대로, chief ignored, 그 장면을 직접 정한다', () => {
-    const d = run(newDraft(scenes, 4, 0), [K, P, P, P]);
-    const s = ignoreChief(d);
-    expect(s.event).toEqual({ type: 'chiefIgnored' });
-    expect(s.draft.cursor).toBe(MEMO_AT);
-    expect(currentSceneId(s.draft)).toBe('b4-s05');
-    const k = keepScene(s.draft);
-    expect(k.event).toEqual({ type: 'kept', slot: 1, sceneId: 'b4-s05' });
-    expect(k.draft.slots[1]?.byChief).toBe(false);
-  });
-
-  it('두 번 뜨지 않는다(수락·무시 뒤 다시 pending 으로 가지 않음)', () => {
-    const d = finish(run(newDraft(scenes, 4, 0), [K, P, P, P, A]));
-    expect(d.chief).toBe('accepted');
-  });
-});
-
-describe('불변식(fast-check, 임의의 조작 순서)', () => {
-  it('하루가 끝나면 언제나 칸 3개가 모두 찬다 / 방송 3 + 미방송 5 = 하루 8 / airOrder 는 하루 순서 / 카톡은 한 번', () => {
+describe('orderFor — 결정론', () => {
+  it('같은 seed·day → 같은 주문(같은 객체)', () => {
     fc.assert(
-      fc.property(fc.constantFrom(...BANDS), fc.array(moveArb, { maxLength: 40, size: 'max' }), (band, moves) => {
-        let d = newDraft(scenes, band, 0);
-        let shown = 0;
-        let prevChief = d.chief;
-        const check = (x: EditDraft) => {
-          if (x.chief === 'showing' && prevChief !== 'showing') {
-            shown++;
-            expect(x.cursor).toBe(MEMO_AT);
-          }
-          prevChief = x.chief;
-          // 칸은 언제나 3개, 장면은 그 하루의 것, 칸끼리 겹치지 않음
-          expect(x.slots).toHaveLength(3);
-          expect(Object.keys(x.slots)).toEqual(['0', '1', '2']);
-          const ids = x.slots.filter((e) => e).map((e) => e!.sceneId);
-          expect(new Set(ids).size).toBe(ids.length);
-          ids.forEach((id) => expect(x.scenes.slice(0, x.cursor)).toContain(id));
-          // 넘길 수 있는 여유: 남은 장면 >= 빈칸
-          expect(remainingCount(x)).toBeGreaterThanOrEqual(emptyCount(x));
-          if (isDone(x)) expect(isReady(x)).toBe(true);
-        };
-        for (const m of moves) {
-          const before = d;
-          const step = apply(d, m, scenes);
-          if (step.event.type === 'mustKeep' || step.event.type === 'full' || step.event.type === 'noop') expect(step.draft).toBe(before);
-          d = step.draft;
-          check(d);
-        }
-        d = finish(d, check);
-        check(d);
-        expect(isReady(d)).toBe(true);
-        expect(shown).toBe(1);
-        const aired = airOrder(d).map((e) => e.sceneId);
-        const unaired = unairedOf(d);
-        expect(aired).toHaveLength(3);
-        expect(unaired).toHaveLength(5);
-        expect(new Set([...aired, ...unaired]).size).toBe(8);
-        expect([...aired, ...unaired].sort()).toEqual([...d.scenes].sort());
-        const idx = (id: string) => d.scenes.indexOf(id as never);
-        expect(aired.map(idx)).toEqual([...aired.map(idx)].sort((a, b) => a - b));
-        expect(unaired.map(idx)).toEqual([...unaired.map(idx)].sort((a, b) => a - b));
-        // byChief 는 수락한 편에서 MEMO_AT 장면에만(밀려났으면 없음)
-        for (const e of d.slots) if (e?.byChief) expect(e.sceneId).toBe(d.scenes[MEMO_AT]);
-        if (d.chief !== 'accepted') expect(d.slots.some((e) => e?.byChief)).toBe(false);
+      fc.property(fc.constantFrom(...DAYS), fc.integer({ min: 0, max: 0xffffffff }), (day, seed) => {
+        expect(orderFor(CONTENT, day, seed)).toBe(orderFor(CONTENT, day, seed));
+        expect(CONTENT.days[day].orders).toContain(orderFor(CONTENT, day, seed));
       }),
-      { numRuns: 2000 },
+      { numRuns: 300 },
     );
   });
 
-  it('입력 draft 를 바꾸지 않고 throw 하지 않는다(끝난 뒤의 조작 포함)', () => {
+  it('여러 seed 에서 하루마다 두 후보가 모두 나오고 크게 치우치지 않는다', () => {
+    for (const day of DAYS) {
+      const count = new Map<string, number>();
+      for (let i = 0; i < 400; i++) {
+        const o = orderFor(CONTENT, day, Math.imul(i + 1, 2654435761) >>> 0);
+        count.set(o.id, (count.get(o.id) ?? 0) + 1);
+      }
+      expect([...count.keys()].sort(), day).toEqual(CONTENT.days[day].orders.map((o) => o.id).sort());
+      for (const n of count.values()) expect(n).toBeGreaterThan(120);
+    }
+  });
+
+  it('음수·소수 씨앗에도 throw 없이 두 후보 중 하나', () => {
+    for (const seed of [-1, -0, 1.5, NaN, 2 ** 40]) expect(CONTENT.days.kim.orders).toContain(orderFor(CONTENT, 'kim', seed));
+  });
+});
+
+describe('orderMet', () => {
+  const need: Order = { ...CONTENT.days.daeun.orders[0] };
+  const forbid: Order = { ...CONTENT.days.hansol.orders[1] };
+  it('need: 하나라도 있으면 지킴 / forbid: 하나라도 있으면 어김', () => {
+    expect(need.kind).toBe('need');
+    expect(orderMet(need, [need.scenes[0]])).toBe(true);
+    expect(orderMet(need, ['b3-s10', 'b3-s11', 'b3-s12'])).toBe(false);
+    expect(orderMet(need, [])).toBe(false);
+    expect(forbid.kind).toBe('forbid');
+    expect(orderMet(forbid, ['b3-s01', 'b3-s02', 'b3-s03'])).toBe(true);
+    expect(orderMet(forbid, ['b3-s01', forbid.scenes[1]])).toBe(false);
+    expect(orderMet(forbid, [])).toBe(true);
+  });
+});
+
+describe('orderState', () => {
+  const withOrder = (day: DayId, kind: 'need' | 'forbid', tools: ToolLevel = 0): EditDraft => ({ ...draft(day, tools), order: CONTENT.days[day].orders.find((x) => x.kind === kind)! });
+
+  it('need(김대리 커피 = s01): 올리면 met, 빼면 open, 세 칸이 차도 없으면 open', () => {
+    const d = withOrder('kim', 'need');
+    expect(orderState(d)).toBe('open');
+    const on = placeClip(d, 'b4-s01').draft;
+    expect(orderState(on)).toBe('met');
+    expect(orderState(removeClip(on, 'b4-s01').draft)).toBe('open');
+    expect(orderState(run(d, [P('b4-s02'), P('b4-s03'), P('b4-s05')]))).toBe('open');
+  });
+
+  it('forbid(김대리 대출 = s05): 올라가 있으면 broken, 아니면 세 칸이 찼을 때만 met', () => {
+    const d = withOrder('kim', 'forbid');
+    expect(orderState(d)).toBe('open');
+    expect(orderState(placeClip(d, 'b4-s05').draft)).toBe('broken');
+    const two = run(d, [P('b4-s02'), P('b4-s03')]);
+    expect(orderState(two)).toBe('open');
+    expect(orderState(placeClip(two, 'b4-s06').draft)).toBe('met');
+    expect(orderState(placeClip(two, 'b4-s05').draft)).toBe('broken');
+  });
+
+  it('퍼즈: 상태는 orderMet·isReady 와 언제나 맞다', () => {
     fc.assert(
-      fc.property(fc.constantFrom(...BANDS), fc.array(moveArb, { maxLength: 60, size: 'max' }), (band, moves) => {
-        let d = deepFreeze(newDraft(scenes, band, 0));
-        for (const m of moves) {
-          const snap = JSON.stringify(d);
-          const step = apply(d, m, scenes);
-          expect(JSON.stringify(d)).toBe(snap);
-          d = deepFreeze(step.draft);
-        }
+      fc.property(fc.constantFrom(...DAYS), fc.constantFrom<'need' | 'forbid'>('need', 'forbid'), fc.constantFrom<ToolLevel>(0, 1, 2), fc.integer({ min: 0, max: 30 }), (day, kind, tools, n) => {
+        return fc.assert(
+          fc.property(fc.array(moveArb(day), { maxLength: n }), (moves) => {
+            const d = run(withOrder(day, kind, tools), moves);
+            const met = orderMet(d.order, airOrder(d).map((e) => e.sceneId));
+            const st = orderState(d);
+            if (kind === 'need') expect(st).toBe(met ? 'met' : 'open');
+            else expect(st).toBe(!met ? 'broken' : isReady(d) ? 'met' : 'open');
+          }),
+          { numRuns: 3 },
+        );
       }),
-      { numRuns: 1000 },
+      { numRuns: 200 },
+    );
+  });
+});
+
+describe('placeClip', () => {
+  it('빈 칸 앞에서부터, 이미 올라가 있으면 noop(같은 참조), 꽉 차면 full(같은 참조)', () => {
+    const d0 = draft('kim', 1);
+    const s1 = placeClip(d0, 'b4-s05');
+    expect(s1.event).toEqual({ type: 'placed', slot: 0, sceneId: 'b4-s05' });
+    expect(placeClip(s1.draft, 'b4-s05')).toEqual({ draft: s1.draft, event: { type: 'noop' } });
+    const full = run(s1.draft, [P('b4-s02'), P('b4-s03')]);
+    expect(tl(full)).toEqual(['b4-s05', 'b4-s02', 'b4-s03']);
+    const f = placeClip(full, 'b4-s06');
+    expect(f.event).toEqual({ type: 'full' });
+    expect(f.draft).toBe(full);
+  });
+
+  it('모르는 장면·다른 하루의 장면은 noop', () => {
+    const d = draft('kim');
+    expect(placeClip(d, 'b9-s99' as SceneId).draft).toBe(d);
+    expect(placeClip(d, 'b4-s09').event).toEqual({ type: 'noop' });
+  });
+
+  it('tools 0: 올린 순서와 상관없이 하루 순서로 붙는다(event.slot = 실제 칸)', () => {
+    let d = draft('kim', 0);
+    let s = placeClip(d, 'b4-s06');
+    expect(s.event).toEqual({ type: 'placed', slot: 0, sceneId: 'b4-s06' });
+    s = placeClip(s.draft, 'b4-s02');
+    expect(s.event).toEqual({ type: 'placed', slot: 0, sceneId: 'b4-s02' });
+    expect(tl(s.draft)).toEqual(['b4-s02', 'b4-s06', null]);
+    d = placeClip(s.draft, 'b4-s04').draft;
+    expect(tl(d)).toEqual(['b4-s02', 'b4-s04', 'b4-s06']);
+  });
+
+  it('tools ≥ 1: 빈 칸에 그대로(빼서 생긴 가운데 구멍도 그 자리에 채움)', () => {
+    let d = run(draft('kim', 1), [P('b4-s06'), P('b4-s02'), P('b4-s04')]);
+    expect(tl(d)).toEqual(['b4-s06', 'b4-s02', 'b4-s04']);
+    d = removeClip(d, 'b4-s02').draft;
+    expect(tl(d)).toEqual(['b4-s06', null, 'b4-s04']);
+    const s = placeClip(d, 'b4-s01');
+    expect(s.event).toEqual({ type: 'placed', slot: 1, sceneId: 'b4-s01' });
+    expect(tl(s.draft)).toEqual(['b4-s06', 'b4-s01', 'b4-s04']);
+  });
+});
+
+describe('removeClip · replaceClip', () => {
+  it('removed: 빼기 전 칸, tools 0 이면 앞으로 붙음 / 안 올라간 장면은 noop', () => {
+    const d = run(draft('jung', 0), [P('b4-s09'), P('b4-s11'), P('b4-s13')]);
+    const r = removeClip(d, 'b4-s09');
+    expect(r.event).toEqual({ type: 'removed', slot: 0, sceneId: 'b4-s09' });
+    expect(tl(r.draft)).toEqual(['b4-s11', 'b4-s13', null]);
+    expect(removeClip(d, 'b4-s10')).toEqual({ draft: d, event: { type: 'noop' } });
+  });
+
+  it('replaced: 그 칸을 빼고 올림, 낚시 표시는 꺼짐, out = 빠진 장면', () => {
+    let d = run(draft('lee', 2), [P('b4-s18'), P('b4-s19'), P('b4-s21')]);
+    d = setBait(d, 1, true).draft;
+    const r = replaceClip(d, 1, 'b4-s22');
+    expect(r.event).toEqual({ type: 'replaced', slot: 1, sceneId: 'b4-s22', out: 'b4-s19' });
+    expect(r.draft.timeline[1]).toEqual({ sceneId: 'b4-s22', bait: false });
+  });
+
+  it('tools 0 의 바꿔 넣기도 하루 순서로 정렬, slot 은 새 장면이 놓인 칸', () => {
+    const d = run(draft('kim', 0), [P('b4-s02'), P('b4-s03'), P('b4-s05')]);
+    const r = replaceClip(d, 2, 'b4-s01');
+    expect(r.event).toEqual({ type: 'replaced', slot: 0, sceneId: 'b4-s01', out: 'b4-s05' });
+    expect(tl(r.draft)).toEqual(['b4-s01', 'b4-s02', 'b4-s03']);
+  });
+
+  it('빈 칸에 바꿔 넣기 = placed / 이미 올라간 장면·이상한 칸·모르는 장면은 noop', () => {
+    const d = placeClip(draft('kim', 1), 'b4-s02').draft;
+    expect(replaceClip(d, 2, 'b4-s03').event).toEqual({ type: 'placed', slot: 2, sceneId: 'b4-s03' });
+    expect(replaceClip(d, 0, 'b4-s02').draft).toBe(d);
+    for (const w of weirdSlots) expect(replaceClip(d, w, 'b4-s03')).toEqual({ draft: d, event: { type: 'noop' } });
+    expect(replaceClip(d, 0, 'b9-s01' as SceneId).draft).toBe(d);
+  });
+});
+
+describe('swapSlots · setBait — 장비 잠금(locked)', () => {
+  it('swap: tools 0 이면 locked(같은 참조), tools ≥ 1 이면 swapped, 같은 칸·둘 다 빈 칸·이상한 칸은 noop', () => {
+    const d0 = run(draft('kim', 0), [P('b4-s02'), P('b4-s05')]);
+    expect(swapSlots(d0, 0, 1)).toEqual({ draft: d0, event: { type: 'locked' } });
+    const d1 = run(draft('kim', 1), [P('b4-s02'), P('b4-s05')]);
+    const s = swapSlots(d1, 0, 1);
+    expect(s.event).toEqual({ type: 'swapped', a: 0, b: 1 });
+    expect(tl(s.draft)).toEqual(['b4-s05', 'b4-s02', null]);
+    // 빈 칸과도 바꿀 수 있다
+    expect(tl(swapSlots(d1, 1, 2).draft)).toEqual(['b4-s02', null, 'b4-s05']);
+    expect(swapSlots(d1, 1, 1).draft).toBe(d1);
+    expect(swapSlots(draft('kim', 1), 0, 2).event).toEqual({ type: 'noop' });
+    for (const w of weirdSlots) expect(swapSlots(d1, w, 0).event).toEqual({ type: 'noop' });
+  });
+
+  it('bait: tools 2 이고 칸이 차 있을 때만, 아니면 locked. 같은 값이면 noop', () => {
+    for (const tools of [0, 1] as ToolLevel[]) {
+      const d = placeClip(draft('hansol', tools), 'b3-s02').draft;
+      expect(setBait(d, 0, true)).toEqual({ draft: d, event: { type: 'locked' } });
+    }
+    const d = placeClip(draft('hansol', 2), 'b3-s02').draft;
+    expect(setBait(d, 1, true)).toEqual({ draft: d, event: { type: 'locked' } });
+    const on = setBait(d, 0, true);
+    expect(on.event).toEqual({ type: 'bait', slot: 0, on: true });
+    expect(on.draft.timeline[0]).toEqual({ sceneId: 'b3-s02', bait: true });
+    expect(setBait(on.draft, 0, true).draft).toBe(on.draft);
+    expect(setBait(on.draft, 0, false).event).toEqual({ type: 'bait', slot: 0, on: false });
+    for (const w of weirdSlots) expect(setBait(d, w, true).event).toEqual({ type: 'noop' });
+  });
+
+  it('낚시는 swap 을 따라가고, 빼면 사라진다', () => {
+    let d = run(draft('kim', 2), [P('b4-s02'), P('b4-s03'), P('b4-s05')]);
+    d = setBait(d, 0, true).draft;
+    d = swapSlots(d, 0, 2).draft;
+    expect(d.timeline[2]).toEqual({ sceneId: 'b4-s02', bait: true });
+    d = removeClip(d, 'b4-s02').draft;
+    d = placeClip(d, 'b4-s02').draft;
+    expect(d.timeline[2]).toEqual({ sceneId: 'b4-s02', bait: false });
+  });
+});
+
+describe('scandalRisk · baitCount · chiefKept', () => {
+  it('위험표 [0, 0.1, 0.4, 0.8], 자막기가 없으면 0', () => {
+    expect(SCANDAL_RISK).toEqual([0, 0.1, 0.4, 0.8]);
+    let d = run(draft('kim', 2), [P('b4-s02'), P('b4-s03'), P('b4-s05')]);
+    const got = [scandalRisk(d)];
+    for (const s of [0, 1, 2] as SlotIndex[]) {
+      d = setBait(d, s, true).draft;
+      got.push(scandalRisk(d));
+    }
+    expect(got).toEqual([0, 0.1, 0.4, 0.8]);
+    expect(baitCount(d)).toBe(3);
+    // 손으로 만든 이상한 초안: tools 1 인데 낚시 표시 → 세지 않는다
+    expect(scandalRisk({ ...d, tools: 1 })).toBe(0);
+    expect(baitCount({ ...d, tools: 1 })).toBe(0);
+  });
+
+  it('chiefKept: 국장 장면이 어느 칸에든 있으면', () => {
+    const d = draft('lee', 1);
+    expect(chiefKept(d)).toBe(false);
+    expect(chiefKept(placeClip(d, d.chiefScene).draft)).toBe(true);
+  });
+});
+
+describe('불변식(fast-check, 임의의 조작 순서, 여섯 하루 × 세 장비 단계)', () => {
+  it('같은 장면 두 번 없음 / 하루의 장면만 / tools 0 이면 언제나 하루 순서로 앞에서부터 / 낚시는 tools 2 에서만 / 방송 + 미방송 = 8', () => {
+    let readyRuns = 0;
+    const seen = new Set<string>();
+    fc.assert(
+      fc.property(fc.constantFrom(...DAYS), fc.constantFrom<ToolLevel>(0, 1, 2), fc.integer({ min: 0, max: 0xffffffff }), (day, tools, seed) =>
+        fc.assert(
+          fc.property(fc.array(moveArb(day), { minLength: 3, maxLength: 40 }), (moves) => {
+            let d = newDraft(CONTENT, day, 0, seed, { tools });
+            for (const m of moves) {
+              const before = d;
+              const step = apply(d, m);
+              seen.add(step.event.type);
+              if (['noop', 'full', 'locked'].includes(step.event.type)) expect(step.draft).toBe(before);
+              if (step.event.type === 'locked') expect(m.t === 'swap' ? tools < 1 : m.t === 'bait').toBe(true);
+              if (step.event.type === 'swapped' || step.event.type === 'bait') expect(tools).toBeGreaterThanOrEqual(step.event.type === 'bait' ? 2 : 1);
+              d = step.draft;
+              expect(Object.keys(d.timeline)).toEqual(['0', '1', '2']);
+              const filled = d.timeline.filter((e): e is TimelineEntry => e !== null).map((e) => e.sceneId);
+              expect(new Set(filled).size).toBe(filled.length);
+              for (const id of filled) expect(d.scenes).toContain(id);
+              if (tools === 0) {
+                const idx = d.timeline.map((e) => (e ? d.scenes.indexOf(e.sceneId) : Infinity));
+                expect(idx).toEqual([...idx].sort((a, b) => a - b));
+              }
+              if (tools < 2) expect(d.timeline.some((e) => e?.bait)).toBe(false);
+              expect(airOrder(d).length + unairedOf(d).length).toBe(8);
+              expect(isReady(d)).toBe(emptyCount(d) === 0);
+              expect(d.order).toBe(before.order);
+              expect(d.chiefScene).toBe(before.chiefScene);
+            }
+            if (isReady(d)) readyRuns++;
+            expect([...airOrder(d).map((e) => e.sceneId), ...unairedOf(d)].sort()).toEqual([...d.scenes].sort());
+            const un = unairedOf(d).map((id) => d.scenes.indexOf(id));
+            expect(un).toEqual([...un].sort((a, b) => a - b));
+          }),
+          { numRuns: 4 },
+        ),
+      ),
+      { numRuns: 600 },
+    );
+    expect(readyRuns).toBeGreaterThan(300);
+    for (const t of ['placed', 'removed', 'replaced', 'swapped', 'bait', 'full', 'locked', 'noop']) expect(seen).toContain(t);
+  });
+
+  it('입력 draft 를 바꾸지 않고 throw 하지 않는다', () => {
+    fc.assert(
+      fc.property(fc.constantFrom(...DAYS), fc.constantFrom<ToolLevel>(0, 1, 2), (day, tools) =>
+        fc.assert(
+          fc.property(fc.array(moveArb(day), { minLength: 5, maxLength: 40 }), (moves) => {
+            let d = deepFreeze(draft(day, tools));
+            for (const m of moves) {
+              const snap = JSON.stringify(d);
+              const step = apply(d, m);
+              expect(JSON.stringify(d)).toBe(snap);
+              d = deepFreeze(step.draft);
+              orderState(d);
+              scandalRisk(d);
+            }
+          }),
+          { numRuns: 3 },
+        ),
+      ),
+      { numRuns: 300 },
     );
   });
 
-  it('끝난 뒤의 조작은 모두 noop(같은 참조)', () => {
-    const done = finish(newDraft(scenes, 2, 0));
-    expect(isDone(done)).toBe(true);
-    for (const m of [K, P, S(0), S(2), A, I]) expect(apply(done, m, scenes)).toEqual({ draft: done, event: { type: 'noop' } });
-    expect(currentSceneId(done)).toBeNull();
-    expect(canPass(done)).toBe(false);
-  });
-});
-
-describe('이상한 slot 값', () => {
-  it.each(weirdSlots.map((s) => [String(s), s]))('swapInto(%s) 는 noop, 칸 모양이 망가지지 않음', (_l, slot) => {
-    const d = run(newDraft(scenes, 4, 0), [K, K, K]);
-    const s = swapInto(d, slot as SlotIndex);
-    expect(s.event).toEqual({ type: 'noop' });
-    expect(s.draft).toBe(d);
-  });
-
-  it('빈칸이 남았을 때 소수 slot(1.5)으로 장면이 사라지지 않는다', () => {
-    const d = newDraft(scenes, 4, 0);
-    const s = swapInto(d, 1.5 as SlotIndex);
-    expect(s.draft).toBe(d);
-    expect(s.event.type).toBe('noop');
-  });
-});
-
-describe('버그 회귀: 빈칸이 남은 채 찬 칸과 바꾸기', () => {
-  it('남은 장면 = 빈칸 수일 때 찬 칸과 바꾸면 하루 끝에 칸이 비게 된다 → 막아야 한다', () => {
-    // b4: s01 넣고 s02~s04 넘김, 카톡 무시, s05·s06 넘김 → cursor 6, 칸 [s01, -, -], 남은 2 = 빈칸 2
-    const d = run(newDraft(scenes, 4, 0), [K, P, P, P, I, P, P]);
-    expect(d.cursor).toBe(6);
-    expect(emptyCount(d)).toBe(2);
-    expect(canPass(d)).toBe(false);
-    const s = swapInto(d, 0);
-    expect(s.event).toEqual({ type: 'mustKeep' });
-    expect(s.draft).toBe(d);
-    // 빈칸으로의 swapInto 는 그냥 넣기라 된다
-    expect(swapInto(d, 1).event).toEqual({ type: 'kept', slot: 1, sceneId: 'b4-s07' });
-  });
-
-  it('여유가 있으면 빈칸이 남아도 찬 칸과 바꿀 수 있다(빠진 장면은 미방송분)', () => {
-    const d = run(newDraft(scenes, 4, 0), [K]);
-    const s = swapInto(d, 0);
-    expect(s.event).toEqual({ type: 'swapped', slot: 0, sceneId: 'b4-s02', out: 'b4-s01' });
+  it('tools ≥ 1 이면 아무 순서나 만들 수 있다(세 장 × 6가지 순서)', () => {
+    const base = run(draft('daeun', 1), [P('b3-s10'), P('b3-s12'), P('b3-s13')]);
+    const orders = new Set<string>();
+    const go = (d: EditDraft, depth: number) => {
+      orders.add(tl(d).join());
+      if (depth === 0) return;
+      for (const [a, b] of [[0, 1], [1, 2], [0, 2]] as [SlotIndex, SlotIndex][]) go(swapSlots(d, a, b).draft, depth - 1);
+    };
+    go(base, 3);
+    expect(orders.size).toBe(6);
   });
 });

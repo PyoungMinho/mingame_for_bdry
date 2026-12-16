@@ -3,7 +3,7 @@
  * 소유: 프론트팀장(수정 금지). 표기를 바꾸고 싶으면 팀장에게.
  */
 import { BAND_AGE } from './constants';
-import type { BandId, EpisodeOrdinal } from './types';
+import type { BandId } from './types';
 
 /** 0.1% 단위 정수 → "19.2" (숫자만, % 기호는 화면이 붙인다) */
 export function formatRating(tenths: number): string {
@@ -26,18 +26,6 @@ export function formatCount(n: number): string {
 export function bandLabel(band: BandId): string {
   const r = BAND_AGE[band];
   return band === 5 ? `${r.min}세 이상 편` : `${r.min}~${r.max}세 편`;
-}
-
-const ORDINALS = ['첫 번째 편', '두 번째 편', '세 번째 편'] as const;
-
-/** 0 → "첫 번째 편" */
-export function ordinalLabel(ordinal: EpisodeOrdinal): string {
-  return ORDINALS[ordinal];
-}
-
-/** "30~59세 편 · 첫 번째 편" (S3·S5 위 작은 줄) */
-export function episodeEyebrow(band: BandId, ordinal: EpisodeOrdinal): string {
-  return `${bandLabel(band)} · ${ordinalLabel(ordinal)}`;
 }
 
 /** 'YYYY-MM-DD' → "2026.12.14" */

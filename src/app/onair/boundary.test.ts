@@ -1,5 +1,5 @@
 /**
- * /onair 경계 정적 검사 — 소스 글을 읽어 규칙 위반을 찾는다(실행하지 않음).
+ * /onair 경계 정적 검사 — 소스 글을 읽어 규칙 위반을 찾는다(실행하지 않음). 4판(2026-12-16).
  *  - 난수·시계·로그: Math.random / Date.now / console.log 금지(Date.now 는 OnairApp 의 입력 가드 두 곳만 허용 — 목록 고정)
  *  - 화면(screens/*)은 저장 함수·reducer·소리를 직접 쓰지 않는다
  *  - copy.ts 와 화면 파일의 글에 금칙어가 없다
@@ -72,8 +72,10 @@ describe('난수·시계·로그', () => {
 describe('화면은 props 와 콜백만', () => {
   const STORAGE_FNS = ['saveSeason', 'loadSeason', 'clearSeason', 'savePrefs', 'loadPrefs', 'openStorage', 'memoryStorage', 'STORAGE_KEYS'];
 
-  it('화면 파일이 11개 있다(검사가 빈 목록을 훑지 않게)', () => {
-    expect(SCREENS.filter((p) => p.endsWith('Screen.tsx'))).toHaveLength(11);
+  it('화면 파일이 12개 있다(3판에 ReviewScreen 추가 — 검사가 빈 목록을 훑지 않게)', () => {
+    expect(SCREENS.filter((p) => p.endsWith('Screen.tsx')).map((p) => path.basename(p)).sort()).toEqual(
+      ['AirScreen.tsx', 'CreditsScreen.tsx', 'EditScreen.tsx', 'IdCardScreen.tsx', 'PickScreen.tsx', 'PromptScreen.tsx', 'ResultScreen.tsx', 'ReviewScreen.tsx', 'ScheduleScreen.tsx', 'ScreeningScreen.tsx', 'StoryScreen.tsx', 'TitleScreen.tsx'],
+    );
   });
 
   it('화면이 @/lib/onair 의 저장 함수·localStorage 를 직접 쓰지 않는다', () => {
@@ -222,9 +224,18 @@ function selectorsOf(css: string): string[] {
 }
 
 describe('CSS 는 .oap- 범위 안', () => {
-  it('검사할 CSS 가 있다(onair.css · onair.ending.css · art/*.css)', () => {
+  it('검사할 CSS 가 있다(onair.css · onair.ending.css · onair.review.css · onair.desk.css · art/*.css — 3·4판의 새 그림 CSS 포함)', () => {
     const names = CSS.map(rel).sort();
-    expect(names).toEqual(expect.arrayContaining(['onair.css', 'onair.ending.css', 'art/art.css']));
+    expect(names).toEqual(
+      expect.arrayContaining(['onair.css', 'onair.ending.css', 'onair.review.css', 'onair.desk.css', 'art/art.css', 'art/art.b2.css', 'art/art.b3.css', 'art/art.daeun.css', 'art/art.jung.css', 'art/art.lee.css']),
+    );
+  });
+
+  it('layout.tsx 가 화면 CSS 네 개를, art/index.tsx 가 그림 CSS 를 모두 불러온다(빠지면 화면이 맨 모양으로 나온다)', () => {
+    const layout = readFileSync(path.join(ROOT, 'layout.tsx'), 'utf8');
+    for (const f of ['onair.css', 'onair.ending.css', 'onair.review.css', 'onair.desk.css']) expect(layout, f).toContain(`'./${f}'`);
+    const art = readFileSync(path.join(ROOT, 'art', 'index.tsx'), 'utf8');
+    for (const f of CSS.map(rel).filter((n) => n.startsWith('art/'))) expect(art, f).toContain(`'./${f.slice(4)}'`);
   });
 
   it('모든 선택자의 맨 앞 칸(compound)에 .oap- 클래스가 있다 — 전역 요소(body·button·:root…)를 건드리지 않는다', () => {
@@ -241,14 +252,14 @@ describe('CSS 는 .oap- 범위 안', () => {
     expect(bad).toEqual([]);
   });
 
-  it('(참고) 선택자가 .oap- 로 바로 시작하지 않는 곳은 알려진 두 곳뿐(태그 접두 — 누수 아님)', () => {
+  it('(참고) 태그가 앞에 붙은 선택자(button.oap-…)는 알려진 세 곳뿐 — .oap- 클래스로 묶여 있어 누수 아님', () => {
     const odd: string[] = [];
     for (const p of CSS) {
       for (const prelude of selectorsOf(readFileSync(p, 'utf8'))) {
-        for (const sel of prelude.split(',').map((s) => s.trim()).filter(Boolean)) if (!sel.startsWith('.oap-')) odd.push(`${rel(p)}: ${sel}`);
+        for (const sel of prelude.split(',').map((s) => s.trim()).filter(Boolean)) if (/^[a-z]/i.test(sel)) odd.push(`${rel(p)}: ${sel}`);
       }
     }
-    expect(odd).toEqual(['onair.css: button.oap-tape', 'onair.css: button.oap-slot']);
+    expect(odd).toEqual(['onair.css: button.oap-tape', 'onair.css: button.oap-slot', 'onair.css: button.oap-cell']);
   });
 
   it('선택자 검사기 자체가 동작한다', () => {

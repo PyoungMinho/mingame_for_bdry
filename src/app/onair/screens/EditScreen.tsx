@@ -1,262 +1,218 @@
 'use client';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react';
-import { ArrowLeft, Plus, X } from 'lucide-react';
-import type { SceneId, SceneView, SlotIndex } from '@/lib/onair/types';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { AlertTriangle, ArrowLeft, ArrowLeftRight, Check, Minus, Plus, Repeat, Send, X } from 'lucide-react';
+import type { SceneId, SlotIndex } from '@/lib/onair/types';
 import { SceneArt } from '../art';
 import { COPY } from '../copy';
-import { Clock } from '../lib/Roll';
 import { Sheet } from '../lib/Sheet';
-import { useDialog } from '../lib/useDialog';
 import { SoundToggle } from '../ui';
-import type { EditScreenProps } from './types';
+import type { DeskClip, EditScreenProps } from './types';
 
-/** 떠나는 카드가 화면에 남아 있는 시간(ms). 이 동안 버튼 입력은 무시한다 */
-const MOVE_MS = 420;
-const NOTICE_MS = 2200;
-/** 국장 카톡 창이 카드가 바뀐 뒤 늦게 뜨는 시간(ms) */
-const MEMO_DELAY_MS = 450;
+/** 국장 카톡이 화면이 뜬 뒤 내려오는 시간(ms) */
+const CHIEF_DELAY_MS = 900;
+/** "방송 내보내기" 뒤 onAir 까지의 연출 시간(ms) */
+const AIR_MS = 600;
+const SLOTS = [0, 1, 2] as const;
 
-type Mode = 'skip' | 'fly';
-/** 지금 움직이는 "떠나는 카드". draft 는 이미 다음 장면이라 화면이 잠깐 붙잡아 그린다 */
-interface Anim {
-  key: number;
-  sceneId: SceneId;
-  mode: Mode;
-  slot: SlotIndex | null;
+type FxEvent = 'placed' | 'removed' | 'replaced' | 'swapped' | 'bait' | 'full';
+interface Fx {
+  seq: number;
+  event: FxEvent;
+  slot: number;
+  /** swapped 일 때 함께 움직인 칸 */
+  other: number;
 }
 
-function SceneCard({ view, artRef, exit }: { view: SceneView; artRef?: Ref<HTMLDivElement>; exit?: Mode }) {
-  return (
-    <>
-      <div className={`oap-frame oap-edit-art${exit ? ` oap-art-exit--${exit}` : ''}`} ref={artRef}>
-        <SceneArt id={view.id} label={`${view.time} ${view.title}`} className="oap-fill" />
-        <div className="oap-vignette" />
-      </div>
-      <div className={`oap-edit-text${exit ? ' oap-text-exit' : ''}`}>
-        <h2 className="oap-h2">{view.title}</h2>
-        <p className="oap-line">{view.line}</p>
-      </div>
-    </>
-  );
-}
-
-/** 떠나는 카드. fly 면 그려지기 전에 자기 그림 자리 → 그 칸 썸네일 자리까지의 거리를 잰다 */
-function LeavingCard({ view, mode, slot, getThumb }: { view: SceneView; mode: Mode; slot: SlotIndex | null; getThumb: (slot: number) => HTMLElement | null }) {
-  const artRef = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const art = artRef.current;
-    const thumb = slot === null ? null : getThumb(slot);
-    if (mode !== 'fly' || !art || !thumb) return;
-    const a = art.getBoundingClientRect();
-    const t = thumb.getBoundingClientRect();
-    if (a.width === 0 || a.height === 0) return;
-    art.style.setProperty('--fx', `${t.left - a.left}px`);
-    art.style.setProperty('--fy', `${t.top - a.top}px`);
-    art.style.setProperty('--fsx', `${t.width / a.width}`);
-    art.style.setProperty('--fsy', `${t.height / a.height}`);
-  }, [mode, slot, getThumb]);
-  return (
-    <div className="oap-card oap-card--exit" aria-hidden>
-      <SceneCard view={view} artRef={artRef} exit={mode} />
-    </div>
-  );
-}
-
-/** 국장 카톡 창. 떠 있는 동안 초점은 이 안에 갇힌다 */
-function Memo({ text, onAccept, onIgnore }: { text: string; onAccept: () => void; onIgnore: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const firstRef = useRef<HTMLButtonElement>(null);
-  useDialog(ref, { initialFocus: () => firstRef.current, restoreFocus: false });
-  return (
-    <div className="oap-memo-wrap">
-      <div ref={ref} className="oap-memo" role="dialog" aria-modal="true" aria-label={COPY.edit.memoFrom}>
-        <div className="oap-memo-head">
-          <div className="oap-avatar">
-            <SceneArt id="chief" className="oap-fill" />
-          </div>
-          <div>
-            <b>{COPY.edit.memoFrom}</b>
-            <span>{COPY.edit.memoMeta}</span>
-          </div>
-        </div>
-        <p className="oap-memo-text">{text}</p>
-        <div className="oap-memo-actions">
-          <button ref={firstRef} type="button" className="oap-btn oap-btn--ghost" onClick={onIgnore}>
-            {COPY.edit.memoIgnore}
-          </button>
-          <button type="button" className="oap-btn oap-btn--ghost" onClick={onAccept}>
-            {COPY.edit.memoAccept}
-          </button>
-        </div>
-        <p className="oap-memo-hint">{COPY.edit.memoHint}</p>
-      </div>
-    </div>
-  );
-}
+const riskLevel = (r: number): 0 | 1 | 2 | 3 => (r <= 0 ? 0 : r < 0.3 ? 1 : r < 0.6 ? 2 : 3);
 
 export function EditScreen({
-  draft,
-  views,
   programTitle,
   tapeLabel,
-  chiefMemo,
-  canPass,
+  clips,
+  timeline,
+  tools,
+  newTool,
+  order,
+  chief,
+  risk,
+  ready,
   feedback,
-  onKeep,
-  onPass,
-  onSwapInto,
-  onChiefAccept,
-  onChiefIgnore,
+  onPlace,
+  onRemove,
+  onReplace,
+  onSwap,
+  onBait,
+  onAir,
   onBack,
   soundOn,
   onToggleSound,
   reducedMotion,
 }: EditScreenProps) {
-  // 이 화면이 열릴 때 이미 있던 신호는 다시 반응하지 않는다
+  const [selId, setSelId] = useState<SceneId>(clips[0]?.id as SceneId);
+  const [replacing, setReplacing] = useState(false);
   const [handled, setHandled] = useState(feedback?.seq ?? 0);
-  const [anim, setAnim] = useState<Anim | null>(null);
-  const [enter, setEnter] = useState<'none' | Mode>('none');
-  const [swap, setSwap] = useState(false);
-  const [notice, setNotice] = useState<{ text: string; n: number } | null>(null);
-  const [pop, setPop] = useState<{ slot: number; n: number } | null>(null);
+  const [fx, setFx] = useState<Fx | null>(null);
   const [sr, setSr] = useState('');
   const [sheet, setSheet] = useState(false);
-  const [memoReady, setMemoReady] = useState(false);
+  const [chiefIn, setChiefIn] = useState(reducedMotion);
+  const [toolSeen, setToolSeen] = useState(false);
+  const [airing, setAiring] = useState(false);
 
   const mainRef = useRef<HTMLDivElement>(null);
-  const keepRef = useRef<HTMLButtonElement>(null);
-  const thumbRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const getThumb = useCallback((slot: number) => thumbRefs.current[slot] ?? null, []);
+  const actionRef = useRef<HTMLButtonElement>(null);
+  const slotRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const airLock = useRef(false);
+  const airTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSwap = useRef<[number, number] | null>(null);
+  const wasReplacing = useRef(false);
 
-  const titleOf = (id: SceneId) => views.get(id)?.title ?? '';
+  const clip: DeskClip | undefined = clips.find((c) => c.id === selId) ?? clips[0];
+  const clipOf = (id: SceneId | null): DeskClip | undefined => (id ? clips.find((c) => c.id === id) : undefined);
+  const filled = timeline.filter((s) => s.clipId !== null).length;
+  const full = filled === 3;
+  const clipSlot = clip ? clip.slot : null;
+  const placed = clipSlot !== null;
+  const baitOn = placed && timeline[clipSlot as number]?.bait === true;
+  const locked = airing || sheet;
 
-  // 새 신호(seq 가 바뀜) → 그 한 번만 반응. 렌더 중에 정해야 새 카드가 한 프레임도 먼저 보이지 않는다
+  // 새 신호(seq 가 바뀜) → 그 한 번만 반응. 이 화면이 열릴 때 이미 있던 신호는 무시
   if (feedback && feedback.seq !== handled) {
     setHandled(feedback.seq);
     const ev = feedback.event;
-    switch (ev.type) {
-      case 'kept':
-      case 'swapped':
-      case 'chiefApplied': {
-        setAnim({ key: feedback.seq, sceneId: ev.sceneId, mode: 'fly', slot: ev.slot });
-        setEnter('fly');
-        setSwap(false);
-        setNotice(null);
-        setPop({ slot: ev.slot, n: feedback.seq });
-        const left = draft.slots.filter((s) => s === null).length;
-        setSr(
-          ev.type === 'kept'
-            ? COPY.edit.srKept(ev.slot + 1, titleOf(ev.sceneId), left)
-            : ev.type === 'swapped'
-              ? COPY.edit.srSwapped(ev.slot + 1, titleOf(ev.sceneId), titleOf(ev.out))
-              : COPY.edit.srChief(ev.slot + 1, titleOf(ev.sceneId)),
-        );
-        break;
-      }
-      case 'passed':
-        setAnim({ key: feedback.seq, sceneId: ev.sceneId, mode: 'skip', slot: null });
-        setEnter('skip');
-        setSwap(false);
-        setNotice(null);
-        setSr(COPY.edit.srPassed(titleOf(ev.sceneId)));
-        break;
-      case 'full':
-        setSwap(true);
-        break;
-      case 'mustKeep':
-        setNotice({ text: COPY.edit.mustKeep, n: feedback.seq });
-        break;
-      default:
-        break;
+    const slot = feedback.slot ?? 0;
+    const title = (id: SceneId | null) => clipOf(id)?.title ?? '';
+    if (ev === 'placed' || ev === 'replaced') {
+      setFx({ seq: feedback.seq, event: ev, slot, other: slot });
+      setReplacing(false);
+      setSr(`${title(timeline[slot]?.clipId ?? null)}, ${COPY.desk.onSlot(slot + 1)}`);
+    } else if (ev === 'removed') {
+      setFx({ seq: feedback.seq, event: ev, slot, other: slot });
+      setSr(`${clip?.title ?? ''} ${COPY.desk.remove}`);
+    } else if (ev === 'swapped') {
+      const pair = pendingSwap.current ?? [Math.min(slot, 1), Math.min(slot, 1) + 1];
+      pendingSwap.current = null;
+      setFx({ seq: feedback.seq, event: ev, slot: Math.min(pair[0], pair[1]), other: Math.max(pair[0], pair[1]) });
+      setSr(COPY.desk.swap(pair[0] + 1, pair[1] + 1));
+    } else if (ev === 'bait') {
+      setFx({ seq: feedback.seq, event: ev, slot, other: slot });
+      setSr(`${COPY.desk.slotName(slot + 1)} ${COPY.desk.captionLabel} ${timeline[slot]?.bait ? COPY.desk.captionBait : COPY.desk.captionPlain}`);
+    } else if (ev === 'full') {
+      setFx({ seq: feedback.seq, event: ev, slot, other: slot });
+      if (clip && clip.slot === null) setReplacing(true);
+      setSr(COPY.desk.replaceAsk);
     }
   }
 
-  const ended = draft.cursor >= draft.scenes.length;
-  const memoShowing = draft.chief === 'showing' && !ended;
-  const memoOpen = memoShowing && memoReady;
-  const busy = anim !== null || memoShowing || sheet || ended;
+  // 선택이 바뀌면(또는 올라가면) 바꿔 넣기 모드는 끝
+  const replaceValid = replacing && clip !== undefined && clip.slot === null && full;
+  if (replacing && !replaceValid) setReplacing(false);
 
-  // 떠나는 카드를 거둔다
+  // 국장 카톡: 화면이 뜬 뒤 약 0.9초 뒤 내려온다
   useEffect(() => {
-    if (!anim) return;
-    const t = setTimeout(() => setAnim(null), MOVE_MS + 40);
-    return () => clearTimeout(t);
-  }, [anim]);
-
-  // 안내 한 줄
-  useEffect(() => {
-    if (!notice) return;
-    const t = setTimeout(() => setNotice(null), NOTICE_MS);
-    return () => clearTimeout(t);
-  }, [notice]);
-
-  // 국장 카톡: 카드가 바뀐 뒤 늦게 뜬다
-  useEffect(() => {
-    if (!memoShowing) {
-      setMemoReady(false);
+    if (reducedMotion) {
+      setChiefIn(true);
       return;
     }
-    const t = setTimeout(() => setMemoReady(true), reducedMotion ? 0 : MEMO_DELAY_MS);
+    const t = setTimeout(() => setChiefIn(true), CHIEF_DELAY_MS);
     return () => clearTimeout(t);
-  }, [memoShowing, reducedMotion]);
+  }, [reducedMotion]);
 
-  // 카톡·확인 시트가 떠 있는 동안 뒤 화면은 조작 불가
+  // 연출이 끝나기 전에 화면이 사라지면 타이머를 거둔다
+  useEffect(
+    () => () => {
+      if (airTimer.current) clearTimeout(airTimer.current);
+    },
+    [],
+  );
+
+  // 확인 시트·방송 연출 중에는 뒤 화면 조작 불가
   useLayoutEffect(() => {
     const el = mainRef.current as (HTMLDivElement & { inert: boolean }) | null;
-    if (el) el.inert = memoShowing || sheet;
-  }, [memoShowing, sheet]);
+    if (el) el.inert = locked;
+  }, [locked]);
 
-  // 카톡이 닫히면 초점을 "넣는다"로
-  const wasMemo = useRef(false);
+  // 바꿔 넣기 모드: 켜지면 첫 찬 칸으로 초점, Esc 로 취소, 끝나면 주 버튼으로
   useEffect(() => {
-    if (wasMemo.current && !memoOpen) keepRef.current?.focus({ preventScroll: true });
-    wasMemo.current = memoOpen;
-  }, [memoOpen]);
+    if (replacing) {
+      const first = SLOTS.find((i) => slotRefs.current[i]);
+      if (first !== undefined) slotRefs.current[first]?.focus({ preventScroll: true });
+      const k = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') setReplacing(false);
+      };
+      window.addEventListener('keydown', k);
+      wasReplacing.current = true;
+      return () => window.removeEventListener('keydown', k);
+    }
+    if (wasReplacing.current) {
+      wasReplacing.current = false;
+      actionRef.current?.focus({ preventScroll: true });
+    }
+  }, [replacing]);
 
-  // "어느 장면과 바꿀까요?" 모드는 Esc 로 취소
-  useEffect(() => {
-    if (!swap) return;
-    const k = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSwap(false);
-    };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [swap]);
-
-  const doKeep = () => {
-    if (!busy) onKeep();
-  };
-  const doPass = () => {
-    if (!busy) onPass();
-  };
-  const doSwapInto = (slot: SlotIndex) => {
-    if (!busy) onSwapInto(slot);
+  const select = (id: SceneId) => {
+    if (locked) return;
+    setSelId(id);
+    setReplacing(false);
   };
 
-  const total = draft.scenes.length;
-  const sceneId = ended ? undefined : draft.scenes[draft.cursor];
-  const scene = sceneId ? views.get(sceneId) : undefined;
-  const clockId = draft.scenes[Math.min(draft.cursor, total - 1)];
-  const clockTime = clockId ? (views.get(clockId)?.time ?? '') : '';
-  const leaving = anim ? views.get(anim.sceneId) : undefined;
+  const doAction = () => {
+    if (locked || !clip) return;
+    if (placed) onRemove(clip.id);
+    else if (!full) onPlace(clip.id);
+    else setReplacing(true);
+  };
+
+  const doSwap = (a: SlotIndex, b: SlotIndex) => {
+    if (locked || !timeline[a].clipId || !timeline[b].clipId) return;
+    pendingSwap.current = [a, b];
+    onSwap(a, b);
+  };
+
+  const doAir = () => {
+    if (!ready || airLock.current || locked) return;
+    airLock.current = true;
+    if (reducedMotion) {
+      onAir();
+      return;
+    }
+    setAiring(true);
+    airTimer.current = setTimeout(() => {
+      airTimer.current = null;
+      onAir();
+    }, AIR_MS);
+  };
+
+  const doBack = () => {
+    if (locked) return;
+    if (filled === 0) onBack();
+    else setSheet(true);
+  };
+
+  const fxFor = (i: number): string => {
+    if (!fx) return '';
+    if (fx.event === 'swapped') return i === fx.slot ? 'is-swap-from-right' : i === fx.other ? 'is-swap-from-left' : '';
+    if (fx.slot !== i) return '';
+    return fx.event === 'placed' || fx.event === 'replaced' ? 'is-plug' : fx.event === 'removed' ? 'is-unplug' : fx.event === 'bait' ? 'is-bait' : '';
+  };
+  const fxKey = (i: number) => (fxFor(i) ? fx?.seq ?? 0 : 0);
+
+  const monitorCaption = clip ? (tools === 2 && baitOn ? clip.bait : clip.line) : '';
+  const mainLabel = placed ? COPY.desk.remove : full ? COPY.desk.replace : COPY.desk.place;
+  const MainIcon = placed ? Minus : full ? Repeat : Plus;
+  const showToolNote = newTool !== null && !toolSeen;
+  const swapFresh = showToolNote && newTool === 'order';
+  const capFresh = showToolNote && newTool === 'caption';
+  const rl = risk === null ? 0 : riskLevel(risk);
+  const clipCount = clips.length;
+  const clipIndex = clip ? clips.findIndex((c) => c.id === clip.id) + 1 : 0;
 
   return (
-    <div className="oap-screen oap-edit" data-screen="Edit">
-      <div ref={mainRef} className="oap-edit-main">
-        <header className="oap-edit-top">
-          <button
-            type="button"
-            className="oap-icon-btn oap-icon-btn--back"
-            aria-label={COPY.edit.back}
-            aria-disabled={ended || undefined}
-            onClick={() => {
-              // 하루가 끝나 방송을 기다리는 동안은 닫는다(다 만든 편집을 실수로 버리지 않게)
-              if (!ended) setSheet(true);
-            }}
-          >
+    <div className="oap-screen oap-desk" data-screen="Edit">
+      <div ref={mainRef} className="oap-desk-main">
+        <header className="oap-desk-top">
+          <button type="button" className="oap-icon-btn oap-icon-btn--back" aria-label={COPY.edit.back} onClick={doBack}>
             <ArrowLeft size={22} aria-hidden />
           </button>
-          <Clock time={clockTime} />
           <span className="oap-show" aria-label={COPY.edit.head(programTitle, tapeLabel)}>
             <span className="oap-show-sub" aria-hidden>
               {programTitle}
@@ -265,99 +221,270 @@ export function EditScreen({
           </span>
           <SoundToggle on={soundOn} onToggle={onToggleSound} />
         </header>
-        <div className="oap-dots" role="img" aria-label={COPY.edit.progress(Math.min(draft.cursor + 1, total), total)}>
-          {draft.scenes.map((id, i) => (
-            <i key={id} className={i === draft.cursor ? 'is-now' : i < draft.cursor ? 'is-past' : ''} />
-          ))}
+
+        <div className="oap-desk-asks">
+          <div className={`oap-order-line oap-order-line--${order.state} oap-desk-ask`}>
+            <p className="oap-order-line-text">
+              <span className="oap-sr">{COPY.order.sr(order.from, order.text)}</span>
+              <span aria-hidden>
+                <b>{order.from}</b> · {order.text}
+              </span>
+            </p>
+            {order.state !== 'open' && (
+              <span className="oap-order-tag" role="status">
+                {order.state === 'met' && <Check size={14} aria-hidden />}
+                {order.state === 'broken' && <AlertTriangle size={14} aria-hidden />}
+                {COPY.order[order.state]}
+              </span>
+            )}
+          </div>
+          <div className="oap-desk-chiefslot">
+            {chiefIn && (
+              <div className={`oap-desk-chief${chief.kept ? ' is-kept' : ''}`}>
+                <p className="oap-order-line-text">
+                  <span className="oap-sr">{`${COPY.desk.chiefFrom}: ${chief.memo}`}</span>
+                  <span aria-hidden>
+                    <b>{COPY.desk.chiefFrom}</b> · {chief.memo}
+                  </span>
+                </p>
+                {chief.kept && (
+                  <span className="oap-order-tag" role="status">
+                    <Check size={14} aria-hidden />
+                    {COPY.desk.chiefBonus}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="oap-stage">
-          {anim && leaving && <LeavingCard key={`x${anim.key}`} view={leaving} mode={anim.mode} slot={anim.slot} getThumb={getThumb} />}
-          {scene && (
-            <div className={`oap-card oap-card--in-${enter}`} key={scene.id}>
-              <SceneCard view={scene} />
-            </div>
-          )}
-          {ended && (
-            <p className="oap-edit-done" role="status">
-              {COPY.edit.done}
-            </p>
-          )}
-          {notice && (
-            <p className="oap-notice" role="status" key={notice.n}>
-              {notice.text}
-            </p>
-          )}
-        </div>
-
-        <div className="oap-slots" role="group" aria-label={COPY.edit.slotsLabel}>
-          {([0, 1, 2] as const).map((i) => {
-            const entry = draft.slots[i];
-            const v = entry ? views.get(entry.sceneId) : undefined;
-            const body = (
+        <section className="oap-desk-mon" aria-label={clip ? `${clip.time} ${clip.title}` : undefined}>
+          <div className="oap-frame oap-desk-screen">
+            {clip && (
+              <div className="oap-desk-pic" key={clip.id} aria-hidden>
+                <SceneArt id={clip.id} className="oap-fill" />
+              </div>
+            )}
+            <div className="oap-desk-corners" aria-hidden />
+            {clip && (
               <>
-                <div
-                  className="oap-thumb"
-                  ref={(el) => {
-                    thumbRefs.current[i] = el;
+                <div className="oap-desk-tcrow">
+                  <span className="oap-desk-tc" aria-hidden>
+                    {clip.time}
+                  </span>
+                  <span className="oap-desk-idx" aria-hidden>
+                    {clipIndex}/{clipCount}
+                  </span>
+                  {clip.chief && <span className="oap-desk-chip oap-desk-chip--chief">{COPY.desk.chiefTag}</span>}
+                  <span className="oap-desk-spacer" />
+                  {placed ? (
+                    <span className="oap-desk-chip oap-desk-chip--slot">{COPY.desk.onSlot((clipSlot as number) + 1)}</span>
+                  ) : filled === 0 ? (
+                    <span className="oap-desk-hint">{COPY.desk.hint}</span>
+                  ) : null}
+                </div>
+                <div className="oap-desk-cap" key={`${clip.id}-${baitOn ? 'b' : 'l'}`}>
+                  <b className="oap-desk-cap-title">{clip.title}</b>
+                  <span className="oap-desk-cap-line">
+                    {monitorCaption}
+                    {baitOn && tools === 2 && <i className="oap-desk-baitmark">{COPY.desk.captionBait}</i>}
+                  </span>
+                </div>
+              </>
+            )}
+            {showToolNote && (
+              <div className="oap-desk-note" role="status">
+                <p>{newTool === 'order' ? COPY.desk.newToolOrder : COPY.desk.newToolCaption}</p>
+                <button type="button" className="oap-desk-note-x" onClick={() => setToolSeen(true)}>
+                  {COPY.desk.newToolClose}
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <div className="oap-desk-act">
+          {replacing ? (
+            <button type="button" ref={actionRef} className="oap-btn oap-btn--ghost oap-desk-main-btn" onClick={() => setReplacing(false)}>
+              <X size={16} aria-hidden /> {COPY.desk.replaceCancel}
+            </button>
+          ) : (
+            <button type="button" ref={actionRef} className={`oap-btn oap-desk-main-btn ${placed ? 'oap-btn--ghost' : 'oap-btn--primary'}`} onClick={doAction}>
+              <MainIcon size={16} aria-hidden /> {mainLabel}
+            </button>
+          )}
+          {tools === 2 && placed && !replacing && (
+            <div className={`oap-desk-cappick${capFresh ? ' is-fresh' : ''}`} role="radiogroup" aria-label={COPY.desk.captionLabel}>
+              {([false, true] as const).map((b) => (
+                <button
+                  key={String(b)}
+                  type="button"
+                  role="radio"
+                  aria-checked={baitOn === b}
+                  className={`oap-desk-opt${baitOn === b ? ' is-on' : ''}`}
+                  onClick={() => {
+                    if (!locked && baitOn !== b) onBait(clipSlot as SlotIndex, b);
                   }}
                 >
-                  {v ? (
-                    <div className={`oap-thumb-in${pop?.slot === i ? ' oap-clack' : ''}`} key={`${v.id}-${pop?.slot === i ? pop.n : 0}`}>
-                      <SceneArt id={v.id} className="oap-fill" />
-                    </div>
-                  ) : (
-                    <span className="oap-thumb-no">{i + 1}</span>
-                  )}
-                </div>
-                <span className="oap-slot-t">{v ? v.title : COPY.edit.emptySlot}</span>
-              </>
-            );
-            return swap && v ? (
-              <button type="button" key={i} className="oap-slot oap-slot--pick" aria-label={COPY.edit.swapWith(v.title)} onClick={() => doSwapInto(i)}>
-                {body}
+                  <i className="oap-desk-dot" aria-hidden />
+                  {b ? COPY.desk.captionBait : COPY.desk.captionPlain}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="oap-desk-bin" role="group" aria-label={COPY.desk.bin}>
+          {clips.map((c) => {
+            const on = c.id === clip?.id;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                className={`oap-desk-cell${on ? ' is-sel' : ''}${c.slot !== null ? ' is-used' : ''}`}
+                aria-pressed={on}
+                aria-label={`${c.time} ${c.title}${c.slot !== null ? `, ${COPY.desk.onSlot(c.slot + 1)}` : ''}${c.chief ? `, ${COPY.desk.chiefTag}` : ''}`}
+                onClick={() => select(c.id)}
+              >
+                <span className="oap-desk-cellart" aria-hidden>
+                  <SceneArt id={c.id} className="oap-fill" />
+                  {c.slot !== null && <b className="oap-desk-badge">{c.slot + 1}</b>}
+                  {c.chief && <em className="oap-desk-ctag">{COPY.desk.chiefTag}</em>}
+                </span>
+                <span className="oap-desk-celltime" aria-hidden>
+                  {c.time}
+                </span>
               </button>
-            ) : (
-              <div key={i} className={`oap-slot${v ? '' : ' is-empty'}`}>
-                {body}
-              </div>
             );
           })}
         </div>
 
-        {ended ? (
-          <div className="oap-actions" aria-hidden />
-        ) : swap ? (
-          <div className="oap-actions oap-actions--swap">
-            <p className="oap-ask" role="status">
-              {COPY.edit.swapAsk}
-            </p>
-            <button type="button" className="oap-btn oap-btn--ghost" onClick={() => setSwap(false)}>
-              <X size={16} aria-hidden /> {COPY.edit.swapCancel}
-            </button>
+        <div className={`oap-desk-tl${fx?.event === 'full' ? ' is-shake' : ''}`} key={fx?.event === 'full' ? `s${fx.seq}` : 'tl'}>
+          <div className="oap-desk-tlhead">
+            {replacing ? (
+              <span className="oap-desk-ask-pick" role="status">
+                {COPY.desk.replaceAsk}
+              </span>
+            ) : (
+              <>
+                <span className="oap-desk-tllabel">{COPY.desk.timeline}</span>
+                {tools === 0 && <span className="oap-desk-locked">{COPY.desk.orderLocked}</span>}
+                {tools === 2 && risk !== null && <span className={`oap-desk-risk oap-desk-risk--${rl}`}>{COPY.desk.risk(Math.round(risk * 100))}</span>}
+              </>
+            )}
           </div>
-        ) : (
-          <div className="oap-actions">
-            <button type="button" className={`oap-btn oap-btn--ghost${canPass ? '' : ' is-off'}`} aria-disabled={!canPass} onClick={doPass}>
-              {COPY.edit.pass}
-            </button>
-            <button ref={keepRef} type="button" className="oap-btn oap-btn--primary" onClick={doKeep}>
-              <Plus size={16} aria-hidden /> {COPY.edit.keep}
-            </button>
+          <div className={`oap-desk-slots${tools >= 1 ? ' has-swap' : ''}`} role="group" aria-label={COPY.desk.timeline}>
+            {SLOTS.map((i) => {
+              const slot = timeline[i];
+              const c = clipOf(slot.clipId);
+              const effect = fxFor(i);
+              const body = c ? (
+                <>
+                  <span className="oap-desk-slotart" aria-hidden>
+                    <span
+                      className={`oap-desk-slotin ${effect}`}
+                      key={`${c.id}-${fxKey(i)}`}
+                      style={effect.startsWith('is-swap') ? ({ '--n': effect === 'is-swap-from-right' ? 1 : -1 } as CSSProperties) : undefined}
+                    >
+                      <SceneArt id={c.id} className="oap-fill" />
+                    </span>
+                    <b className="oap-desk-slotnum">{i + 1}</b>
+                    {tools === 2 && slot.bait && (
+                      <em className={`oap-desk-baittag${effect === 'is-bait' ? ' is-pop' : ''}`} key={`bt${fxKey(i)}`}>
+                        {COPY.desk.captionBait}
+                      </em>
+                    )}
+                  </span>
+                  <span className="oap-desk-slottext" aria-hidden>
+                    <span className="oap-desk-slottime">{c.time}</span>
+                    <span className="oap-desk-slottitle">{c.title}</span>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="oap-desk-slotart oap-desk-slotart--empty" aria-hidden>
+                    <b className="oap-desk-slotnum oap-desk-slotnum--big">{i + 1}</b>
+                  </span>
+                  <span className="oap-desk-slottext" aria-hidden>
+                    <span className="oap-desk-slottitle">{COPY.desk.emptySlot}</span>
+                  </span>
+                </>
+              );
+              const cls = `oap-desk-slot${c && c.id === clip?.id ? ' is-sel' : ''}${effect === 'is-unplug' ? ' is-unplug' : ''}${replacing && c ? ' is-pick' : ''}${c ? '' : ' is-empty'}`;
+              const swapBtn =
+                tools >= 1 && i < 2 ? (
+                  <button
+                    key={`sw${i}`}
+                    type="button"
+                    className={`oap-desk-swap${swapFresh ? ' is-fresh' : ''}${timeline[i].clipId && timeline[i + 1].clipId ? '' : ' is-off'}`}
+                    aria-label={COPY.desk.swap(i + 1, i + 2)}
+                    aria-disabled={!(timeline[i].clipId && timeline[i + 1].clipId) || undefined}
+                    onClick={() => doSwap(i as SlotIndex, (i + 1) as SlotIndex)}
+                  >
+                    <ArrowLeftRight size={16} aria-hidden />
+                  </button>
+                ) : null;
+              return (
+                <span className="oap-desk-slotwrap" key={i}>
+                  {c ? (
+                    <button
+                      type="button"
+                      ref={(el) => {
+                        slotRefs.current[i] = el;
+                      }}
+                      className={cls}
+                      aria-pressed={replacing ? undefined : c.id === clip?.id}
+                      aria-label={`${COPY.desk.slotName(i + 1)}, ${c.time} ${c.title}${tools === 2 && slot.bait ? `, ${COPY.desk.captionBait}` : ''}${replacing ? `, ${COPY.desk.replace}` : ''}`}
+                      onClick={() => {
+                        if (locked) return;
+                        if (replacing && clip) {
+                          setReplacing(false);
+                          onReplace(i as SlotIndex, clip.id);
+                        } else {
+                          setSelId(c.id);
+                        }
+                      }}
+                    >
+                      {body}
+                    </button>
+                  ) : (
+                    <div className={cls} role="img" aria-label={`${COPY.desk.slotName(i + 1)}, ${COPY.desk.emptySlot}`}>
+                      {body}
+                    </div>
+                  )}
+                  {swapBtn}
+                </span>
+              );
+            })}
           </div>
-        )}
+        </div>
+
+        <button type="button" className={`oap-btn oap-desk-air${ready ? ' is-ready' : ' is-off'}`} aria-disabled={!ready || undefined} onClick={doAir}>
+          {ready ? (
+            <>
+              <Send size={16} aria-hidden /> {COPY.desk.air}
+            </>
+          ) : (
+            COPY.desk.airNeed(3 - filled)
+          )}
+        </button>
       </div>
 
       <p className="oap-sr" role="status" aria-live="polite">
         {sr}
       </p>
 
-      {memoOpen && <Memo text={chiefMemo} onAccept={onChiefAccept} onIgnore={onChiefIgnore} />}
+      {airing && (
+        <div className="oap-desk-airing" role="status">
+          <p>{COPY.desk.airing}</p>
+          <i aria-hidden />
+        </div>
+      )}
       {sheet && (
         <Sheet
-          message={COPY.edit.backSheet}
-          confirmLabel={COPY.edit.backConfirm}
-          cancelLabel={COPY.edit.backCancel}
+          message={COPY.desk.backAsk}
+          confirmLabel={COPY.desk.backLeave}
+          cancelLabel={COPY.desk.backStay}
           onConfirm={() => {
             setSheet(false);
             onBack();

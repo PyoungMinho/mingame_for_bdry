@@ -400,10 +400,7 @@
 .oap-notice-band { flex: none; display: flex; align-items: center; gap: 2px; margin-top: 10px; padding: 0 2px 0 12px; border-radius: 10px; background: #2a3350; border: 1px solid #3a4560; font-size: 13px; line-height: 1.4; }
 .oap-notice-band p { flex: 1; margin: 0; padding: 8px 0; }
 .oap-sched-chief { flex: none; margin-top: 12px; }
-.oap-desk {
-  flex: 1; min-height: 0; margin: 12px 0 0; padding: 12px 0 0; list-style: none; display: flex; flex-direction: column; gap: 10px;
-  border-top: 1px solid var(--line); overflow-y: auto; overflow-x: hidden;
-}
+/* (.oap-desk — 2판 편성표 목록 규칙이었고 쓰는 곳이 없어 지움. 지금 .oap-desk 는 4판 편집 책상 화면의 뿌리 클래스다: onair.desk.css) */
 .oap-tape-li { flex: 1 1 0; min-height: 104px; max-height: 150px; display: flex; }
 .oap-tape {
   flex: 1; min-width: 0; display: flex; gap: 12px; padding: 8px; text-align: left; font: inherit; color: var(--ink);
@@ -456,3 +453,138 @@ button.oap-slot { font: inherit; }
 .oap-result-thumbs .oap-result-thumb .oap-thumb { width: 100%; }
 .oap-blackout--quick { animation-duration: 0.5s; }
 .oap-tape-thumb .oap-fill { position: absolute; inset: 0; }
+
+/* ═════════ 3판 추가 ═════════ */
+
+/* 편성표: 목표 줄 + 2열 격자 */
+.oap-sched-head--v3 { padding-top: 10px; gap: 2px; }
+.oap-sched-toprow { display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
+.oap-rank-chip { padding: 2px 10px; border-radius: 999px; border: 1px solid #5a6680; font-size: 12px; line-height: 1.5; font-weight: 700; color: var(--ink); }
+.oap-sched-lead--v3 { font-size: 17px; line-height: 1.35; }
+.oap-goal { margin: 8px 0 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 13px; line-height: 1.4; font-weight: 700; font-variant-numeric: tabular-nums; }
+.oap-goal-now { color: var(--sub); font-weight: 600; text-align: right; }
+.oap-goalbar { position: relative; height: 6px; margin-top: 6px; border-radius: 3px; background: var(--line); }
+.oap-goalbar-fill { position: absolute; inset: 0; border-radius: 3px; background: #5a6680; transform-origin: 0 50%; transition: transform 0.6s ease-out; }
+.oap-goalbar-fill.is-reached { background: var(--yellow); }
+.oap-goalbar-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
+.oap-sched-chief--v3 { margin-top: 8px; gap: 8px; }
+.oap-sched-chief--v3 .oap-avatar { width: 38px; height: 38px; }
+.oap-sched-chief--v3 .oap-bubble { padding: 7px 12px; }
+.oap-sched-chief--v3 .oap-bubble p { font-size: 14px; line-height: 1.35; }
+.oap-grid {
+  flex: 1; min-height: 0; margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr));
+}
+.oap-cell-li { display: flex; min-height: 0; min-width: 0; }
+.oap-cell {
+  flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 3px; padding: 6px; text-align: left; font: inherit; color: var(--ink);
+  background: var(--face); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+button.oap-cell { cursor: pointer; transition: background-color 0.15s, border-color 0.15s; }
+.oap-cell--open { background: #182036; border-color: var(--yellow); }
+.oap-cell--open:active { background: #212b47; }
+@media (hover: hover) { .oap-cell--open:hover { background: #1d2842; } }
+.oap-cell--locked { cursor: default; opacity: 0.8; }
+.oap-cell--locked:focus-visible { opacity: 1; }
+.oap-cell-thumb { flex: 1 1 0; min-height: 40px; border-radius: 8px; box-shadow: none; }
+.oap-cell-thumb .oap-fill { position: absolute; inset: 0; }
+.oap-cell .oap-tape-sticker { flex: none; align-self: flex-start; padding: 1px 7px; font-size: 11px; line-height: 1.4; }
+.oap-cell-title { flex: none; margin: 0; font-size: 14px; line-height: 1.25; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oap-cell-foot { flex: none; min-height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.oap-cell-age { font-size: 12px; color: var(--sub); }
+.oap-cell-lock { color: var(--sub); }
+.oap-cell-rate { font-size: 11px; color: var(--sub); white-space: nowrap; }
+.oap-cell-rate b { font-size: 16px; font-weight: 800; color: #ff6a5e; font-variant-numeric: tabular-nums; }
+.oap-tape-go--sm { min-height: 28px; padding: 0 4px 0 9px; font-size: 12px; }
+.oap-stamp--sm { left: 4px; bottom: 4px; padding: 1px 6px; font-size: 11px; border-width: 2px; }
+.oap-grid-note { flex: none; margin: 6px 0 0; font-size: 12px; line-height: 1.4; text-align: center; color: var(--sub); }
+
+/* 이야기: 주문 쪽지 */
+.oap-order-note {
+  position: absolute; left: 14px; right: 14px; bottom: 12px; z-index: 3; padding: 10px 14px 12px; border-radius: 4px 4px 10px 4px;
+  background: var(--yellow); color: #14161c; box-shadow: 0 10px 22px rgba(0, 0, 0, 0.5); transform-origin: 50% 100%;
+  animation: oap-note-in 0.42s cubic-bezier(0.3, 0.9, 0.3, 1) both;
+}
+.oap-order-note-title { display: block; font-size: 12px; line-height: 1.3; font-weight: 700; letter-spacing: 0.04em; opacity: 0.7; }
+.oap-order-note-from { display: block; margin-top: 2px; font-size: 14px; line-height: 1.3; font-weight: 800; }
+.oap-order-note-text { margin: 2px 0 0; font-size: 16px; line-height: 1.4; font-weight: 700; }
+@keyframes oap-note-in { from { opacity: 0; transform: translateY(18px) rotate(-3deg) scale(0.96); } to { opacity: 1; transform: rotate(-1.2deg); } }
+
+/* 편집: 진행 점 + 주문 쪽지 한 줄 (그림이 20px 넘게 작아지지 않게 위아래 여백을 조금 거둔다) */
+.oap-edit .oap-edit-main { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+.oap-edit .oap-edit-top { height: 52px; }
+.oap-edit .oap-slots { margin-top: 8px; }
+.oap-edit .oap-actions { margin-top: 8px; }
+.oap-edit-meta { flex: none; margin: 0 0 6px; display: flex; flex-direction: column; gap: 4px; }
+.oap-edit-meta .oap-dots { margin: 0; }
+.oap-order-line {
+  min-height: 28px; max-height: 35px; padding: 2px 8px; display: flex; align-items: center; gap: 8px; overflow: hidden;
+  border-left: 3px solid #5a6680; border-radius: 4px 8px 8px 4px; background: var(--face); color: var(--sub);
+  transition: border-color 0.3s, color 0.3s;
+}
+.oap-order-line-text { flex: 1; min-width: 0; margin: 0; font-size: 12px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.oap-order-line-text b { font-weight: 800; color: var(--ink); }
+.oap-order-tag { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; line-height: 1.3; font-weight: 800; white-space: nowrap; }
+.oap-order-line--met { border-left-color: var(--yellow); }
+.oap-order-line--met .oap-order-tag { color: var(--yellow); }
+.oap-order-line--broken .oap-order-tag, .oap-order-line--missed .oap-order-tag { color: var(--sub); }
+
+/* 결과: 주문 한 줄 + 방송 뒤 문자 */
+.oap-result { padding-top: calc(112px + env(safe-area-inset-top)); gap: 14px; }
+.oap-result-order { margin: 4px 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; font-size: 13px; line-height: 1.4; color: var(--sub); }
+.oap-result-order i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #5a6680; }
+.oap-result-order i.is-met { background: var(--yellow); }
+.oap-result-order b { font-weight: 700; color: var(--ink); }
+.oap-result .oap-result-thumbs { margin: 8px 0; }
+.oap-result .oap-result-thumbs .oap-thumb { height: 52px; }
+.oap-reaction-wrap { position: absolute; left: 0; right: 0; top: 0; z-index: 20; padding: calc(10px + env(safe-area-inset-top)) 12px 0; pointer-events: none; }
+.oap-reaction { padding: 10px 14px 12px; background: #1f2740; }
+.oap-reaction .oap-avatar { width: 32px; height: 32px; }
+.oap-reaction .oap-memo-text { margin: 6px 0 0; font-size: 14px; line-height: 1.4; }
+.oap-avatar--icon { display: flex; align-items: center; justify-content: center; color: var(--sub); }
+
+/* ═════════ 4판: 편성표 장비 줄 · 방송 흐름/낚시/덜컹 · 결과 줄들 ═════════ */
+
+/* 편성표: 장비 칩 한 줄(24px 안팎) + 기술팀 말풍선(국장 말풍선과 같은 모양) */
+/* 머리줄은 소리 버튼 자리(오른쪽 44px)를 비워 두지만 장비 줄은 그 아래라 끝까지 쓴다 — 세 칩이 360px 에서 잘리지 않게 */
+.oap-gear { flex: none; margin: 6px -44px 0 0; padding: 0; list-style: none; display: flex; align-items: center; gap: 5px; height: 24px; overflow: hidden; }
+.oap-gear-chip { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px; border-radius: 999px; border: 1px solid #5a6680; font-size: 12px; line-height: 1; font-weight: 700; white-space: nowrap; }
+.oap-gear-chip.is-open { color: var(--ink); background: #1f2740; border-color: var(--yellow); }
+.oap-gear-chip.is-locked { color: var(--sub); opacity: 0.6; border-style: dashed; padding: 0 7px; }
+.oap-gear-chip small { font-size: 10px; font-weight: 600; }
+.oap-avatar--tech { width: 38px; height: 38px; color: var(--yellow); }
+.oap-sched-chief--v3 .oap-avatar--tech { width: 38px; height: 38px; }
+.oap-sched .oap-goal { margin-top: 6px; }
+.oap-sched .oap-sched-chief--v3 { margin-top: 6px; }
+.oap-sched .oap-sched-chief--v3 .oap-avatar { width: 34px; height: 34px; }
+.oap-sched .oap-sched-chief--v3 .oap-bubble { padding: 5px 12px; }
+.oap-sched .oap-sched-chief--v3 .oap-bubble p { font-size: 13px; line-height: 1.3; }
+.oap-sched .oap-grid { margin-top: 8px; gap: 6px; }
+.oap-sched .oap-grid-note { margin-top: 4px; line-height: 1.3; }
+
+/* 방송: 흐름 풍선은 컷 풍선 위에 짧게, 낚시 자막은 딱지 + 살짝 요란하게, 나쁜 소식엔 한 번 덜컹 */
+.oap-balloon--flow { top: calc(76px + env(safe-area-inset-top)); background: #2f7d5b; animation-duration: 1.6s; }
+.oap-balloon--flow ~ .oap-balloon:not(.oap-balloon--flow) { top: calc(116px + env(safe-area-inset-top)); }
+/* 흐름이 꺾였을 때(-2 김 빠짐): 초록 대신 가라앉은 색 */
+.oap-balloon--flow.oap-balloon--flowdown { background: #3a4560; }
+.oap-caption-bait { transform: rotate(-1.5deg); box-shadow: 0 0 0 2px #111, 3px 3px 0 2px var(--red); }
+.oap-caption-tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px; background: var(--red); color: #fff; font-size: 11px; line-height: 1.5; font-style: normal; font-weight: 800; vertical-align: 3px; transform: rotate(3deg); }
+.oap-air-art--shake { animation: oap-jolt 0.36s ease-out both; }
+@keyframes oap-jolt { 0% { transform: none; } 18% { transform: translate(-6px, 3px); } 36% { transform: translate(5px, -3px); } 56% { transform: translate(-3px, 2px); } 78% { transform: translate(2px, -1px); } 100% { transform: none; } }
+
+/* 결과: 작은 줄들(0~3줄, 줄 높이 20px) — 세 줄이 와도 "퇴근하기"까지 스크롤 없이 */
+.oap-result-notes { margin: 2px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.oap-result-notes .oap-result-order { margin: 0; min-height: 20px; line-height: 20px; flex-wrap: nowrap; }
+.oap-result-order span { flex: none; }
+.oap-result-order b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oap-retry-mark { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 4px; border: 1px solid var(--yellow); color: var(--yellow); font-size: 11px; line-height: 18px; font-weight: 800; vertical-align: 2px; }
+.oap-result { gap: 10px; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+.oap-result .oap-result-card { padding: 14px 16px; gap: 3px; }
+.oap-result .oap-result-head { margin-top: 6px; }
+.oap-result .oap-result-label { margin-top: 4px; line-height: 18px; }
+.oap-result .oap-result-num { font-size: 48px; }
+.oap-result .oap-result-thumbs { margin: 6px 0; }
+.oap-result .oap-result-thumbs .oap-thumb { height: 44px; }
+.oap-result .oap-chief .oap-avatar { width: 38px; height: 38px; }
+.oap-result .oap-chief .oap-bubble { padding: 6px 12px; }
+.oap-result .oap-chief .oap-bubble p { font-size: 14px; line-height: 1.35; }

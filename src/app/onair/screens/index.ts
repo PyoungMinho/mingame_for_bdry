@@ -5,6 +5,7 @@ export { ScheduleScreen } from './ScheduleScreen';
 export { EditScreen } from './EditScreen';
 export { AirScreen } from './AirScreen';
 export { ResultScreen } from './ResultScreen';
+export { ReviewScreen } from './ReviewScreen';
 export { ScreeningScreen } from './ScreeningScreen';
 export { PromptScreen } from './PromptScreen';
 export { PickScreen } from './PickScreen';

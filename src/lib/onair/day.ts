@@ -1,165 +1,196 @@
 /**
- * /onair — 편집 규칙(한 편 = 한 사람의 하루). 전부 순수 함수: 입력을 바꾸지 않고, throw 하지 않는다.
+ * /onair — 편집 규칙(4판: 편집 책상). 전부 순수 함수: 입력을 바꾸지 않고, throw 하지 않는다.
  *
  * 흐름
- *  - 장면 8개가 하루 순서대로 한 장씩 나온다(cursor). 장면마다 "넣는다" 또는 "넘긴다".
- *  - 칸은 3개. 빈칸이 있으면 "넣는다"가 가장 앞 빈칸에 넣고 다음 장면으로 간다.
- *    칸이 꽉 찼으면 'full' 신호만 내고(그대로), 화면이 "어느 장면과 바꿀까요?"를 물은 뒤 swapInto 를 부른다.
- *  - "넘긴다"는 남은 장면 수(지금 장면 포함)가 빈칸 수보다 많을 때만 된다. 그래서 하루가 끝나면 칸 3개가 반드시 찬다.
- *  - 다섯 번째 장면(MEMO_AT) 앞에서 국장 카톡이 한 번 뜬다. 떠 있는 동안 다른 조작은 받지 않는다.
- *    수락 = 지금 장면이 칸에 들어간다(빈칸 → 없으면 점수가 가장 낮은 칸과 바꿈) + 시청률 보너스. 무시 = 그 장면을 직접 정한다.
- *  - 방송은 넣은 순서가 아니라 **하루 순서**로 나간다. 넣지 않은 5장이 미방송분이다.
+ *  - 하루 8장이 한꺼번에 펼쳐져 있다. 플레이어가 골라 타임라인 세 칸에 올리고·빼고·바꾼다(placeClip·removeClip·replaceClip).
+ *  - 장비 단계(tools): 0 = 컷 고르기만(찬 칸은 언제나 하루 순서로 앞에서부터 붙는다) · 1 = + 순서 편집(swapSlots) ·
+ *    2 = + 자막기(setBait, 낚시 자막). 안 열린 장비를 쓰면 'locked' 신호만 내고 그대로.
+ *  - 방송은 **타임라인 순서**로 나간다. 올리지 않은 5장이 미방송분이다.
+ *  - 국장 지시는 상시 요청: 국장이 찍은 장면(chiefScene = scenes[MEMO_AT])이 방송에 들어가면 시청률 +CHIEF_BONUS.
  */
-import { MEMO_AT, SLOT_COUNT } from './constants';
-import type { EditDraft, EditStep, EpisodeOrdinal, PlayBand, Scene, SceneId, SlotEntry, SlotIndex, Slots } from './types';
+import { MEMO_AT, SCANDAL_RISK, SLOT_COUNT, TOOL_UNLOCK_AT } from './constants';
+import { makeRng, mix, hash32 } from './rng';
+import type { ContentBundle, DayId, EditDraft, EditStep, EpisodeOrdinal, Order, Scene, SceneId, SlotIndex, Timeline, TimelineEntry, ToolLevel } from './types';
+
+type MutTimeline = [TimelineEntry | null, TimelineEntry | null, TimelineEntry | null];
 
 const NOOP = (draft: EditDraft): EditStep => ({ draft, event: { type: 'noop' } });
 
-/** 그 나이대의 하루(배열 순서 그대로) */
-export function dayScenes(scenes: readonly Scene[], band: PlayBand): Scene[] {
-  return scenes.filter((s) => s.band === band);
+/** 그 하루의 장면(배열 순서 = 하루 순서) */
+export function dayScenes(scenes: readonly Scene[], day: DayId): Scene[] {
+  return scenes.filter((s) => s.day === day);
 }
 
-/** 새 편집 초안. 칸은 비어 있고 첫 장면부터 */
-export function newDraft(scenes: readonly Scene[], band: PlayBand, ordinal: EpisodeOrdinal): EditDraft {
+const ORDER_SALT = 0x0bde5;
+
+/**
+ * 그 하루의 주문 후보 2개 중 이번 시즌에 붙는 하나. 결정론: mix(mix(seed, hash32(day)), 상수).
+ * 같은 시즌에서는 나갔다 와도 같은 주문이고, 새 시즌에서는 달라질 수 있다.
+ */
+export function orderFor(content: Pick<ContentBundle, 'days'>, day: DayId, seed: number): Order {
+  const orders = content.days[day].orders;
+  const i = Math.floor(makeRng(mix(mix(seed >>> 0, hash32(day)), ORDER_SALT))() * orders.length);
+  return orders[i] ?? orders[0];
+}
+
+/** 끝낸 편 수 → 장비 단계. < 2 → 0 · 2~3 → 1 · 4 이상 → 2 */
+export function toolLevelFor(doneEpisodes: number): ToolLevel {
+  if (!(doneEpisodes >= TOOL_UNLOCK_AT[0])) return 0;
+  return doneEpisodes >= TOOL_UNLOCK_AT[1] ? 2 : 1;
+}
+
+/**
+ * 새 편집 초안. 칸은 비어 있다. 주문은 시즌 씨앗으로, 국장 장면은 다섯 번째 장면.
+ * tools 는 부르는 쪽이 정한다(지금 끝낸 편 수로 toolLevelFor). retry = 주간 회의의 재편집 초안.
+ */
+export function newDraft(
+  content: Pick<ContentBundle, 'scenes' | 'days'>,
+  day: DayId,
+  ordinal: EpisodeOrdinal,
+  seed: number,
+  opts: { tools?: ToolLevel; retry?: boolean } = {},
+): EditDraft {
+  const scenes = dayScenes(content.scenes, day).map((s) => s.id);
   return {
-    band,
+    day,
     ordinal,
-    scenes: dayScenes(scenes, band).map((s) => s.id),
-    cursor: 0,
-    slots: [null, null, null],
-    chief: 'pending',
+    order: orderFor(content, day, seed),
+    scenes,
+    chiefScene: scenes[MEMO_AT] ?? scenes[scenes.length - 1] ?? ('b1-s00' as SceneId),
+    tools: opts.tools ?? 0,
+    timeline: [null, null, null],
+    retry: opts.retry ?? false,
   };
 }
 
-const entries = (draft: EditDraft): readonly (SlotEntry | null)[] => draft.slots;
+const isSlot = (slot: unknown): slot is SlotIndex => typeof slot === 'number' && Number.isInteger(slot) && slot >= 0 && slot < SLOT_COUNT;
 
-/** 지금 보고 있는 장면. 하루가 끝났으면 null */
-export function currentSceneId(draft: EditDraft): SceneId | null {
-  return draft.cursor >= 0 && draft.cursor < draft.scenes.length ? draft.scenes[draft.cursor] : null;
+const entries = (d: EditDraft): readonly (TimelineEntry | null)[] => d.timeline;
+
+/** 타임라인에서 그 장면의 칸. 없으면 -1 */
+export function slotOf(draft: EditDraft, sceneId: SceneId): number {
+  return entries(draft).findIndex((e) => e !== null && e.sceneId === sceneId);
+}
+
+/** tools 0: 찬 칸을 하루 순서로 정렬해 앞으로 붙인다(순서 편집기가 없다) */
+function normalize(draft: EditDraft, timeline: MutTimeline): Timeline {
+  if (draft.tools !== 0) return timeline;
+  const at = (id: SceneId) => draft.scenes.indexOf(id);
+  const filled = timeline.filter((e): e is TimelineEntry => e !== null).sort((a, b) => at(a.sceneId) - at(b.sceneId));
+  return [filled[0] ?? null, filled[1] ?? null, filled[2] ?? null];
+}
+
+const copy = (t: Timeline): MutTimeline => [t[0], t[1], t[2]];
+const withTimeline = (draft: EditDraft, timeline: Timeline): EditDraft => ({ ...draft, timeline });
+const slotIn = (t: Timeline, id: SceneId): SlotIndex => t.findIndex((e) => e?.sceneId === id) as SlotIndex;
+
+/** 올리기. 이미 올라가 있으면 noop, 빈 칸이 없으면 'full', 있으면 가장 앞 빈 칸에('placed') */
+export function placeClip(draft: EditDraft, sceneId: SceneId): EditStep {
+  if (!draft.scenes.includes(sceneId) || slotOf(draft, sceneId) >= 0) return NOOP(draft);
+  const empty = entries(draft).findIndex((e) => e === null);
+  if (empty < 0) return { draft, event: { type: 'full' } };
+  const t = copy(draft.timeline);
+  t[empty] = { sceneId, bait: false };
+  const timeline = normalize(draft, t);
+  return { draft: withTimeline(draft, timeline), event: { type: 'placed', slot: slotIn(timeline, sceneId), sceneId } };
+}
+
+/** 빼기('removed'). 올라가 있지 않으면 noop */
+export function removeClip(draft: EditDraft, sceneId: SceneId): EditStep {
+  const at = slotOf(draft, sceneId);
+  if (at < 0) return NOOP(draft);
+  const t = copy(draft.timeline);
+  t[at] = null;
+  return { draft: withTimeline(draft, normalize(draft, t)), event: { type: 'removed', slot: at as SlotIndex, sceneId } };
+}
+
+/**
+ * 바꿔 넣기: 그 칸의 클립을 빼고 sceneId 를 올린다(낚시 표시는 꺼짐, 'replaced').
+ * 그 칸이 비었으면 그냥 그 칸에 올린다('placed'). 이미 올라간 장면·모르는 장면·이상한 칸은 noop.
+ */
+export function replaceClip(draft: EditDraft, slot: SlotIndex, sceneId: SceneId): EditStep {
+  if (!isSlot(slot) || !draft.scenes.includes(sceneId) || slotOf(draft, sceneId) >= 0) return NOOP(draft);
+  const old = draft.timeline[slot];
+  const t = copy(draft.timeline);
+  t[slot] = { sceneId, bait: false };
+  const timeline = normalize(draft, t);
+  const at = slotIn(timeline, sceneId);
+  if (!old) return { draft: withTimeline(draft, timeline), event: { type: 'placed', slot: at, sceneId } };
+  return { draft: withTimeline(draft, timeline), event: { type: 'replaced', slot: at, sceneId, out: old.sceneId } };
+}
+
+/** 두 칸의 순서를 바꾼다(tools ≥ 1, 아니면 'locked'). 같은 칸·이상한 칸·둘 다 빈 칸은 noop */
+export function swapSlots(draft: EditDraft, a: SlotIndex, b: SlotIndex): EditStep {
+  if (!isSlot(a) || !isSlot(b) || a === b) return NOOP(draft);
+  if (draft.tools < 1) return { draft, event: { type: 'locked' } };
+  if (!draft.timeline[a] && !draft.timeline[b]) return NOOP(draft);
+  const t = copy(draft.timeline);
+  [t[a], t[b]] = [t[b], t[a]];
+  return { draft: withTimeline(draft, t), event: { type: 'swapped', a, b } };
+}
+
+/** 그 칸에 낚시 자막을 켜고 끈다(tools === 2 이고 칸이 차 있을 때만, 아니면 'locked'). 이미 그 값이면 noop */
+export function setBait(draft: EditDraft, slot: SlotIndex, on: boolean): EditStep {
+  if (!isSlot(slot)) return NOOP(draft);
+  const e = draft.timeline[slot];
+  if (draft.tools !== 2 || !e) return { draft, event: { type: 'locked' } };
+  const v = on === true;
+  if (e.bait === v) return NOOP(draft);
+  const t = copy(draft.timeline);
+  t[slot] = { sceneId: e.sceneId, bait: v };
+  return { draft: withTimeline(draft, t), event: { type: 'bait', slot, on: v } };
 }
 
 export function emptyCount(draft: EditDraft): number {
   return entries(draft).filter((e) => e === null).length;
 }
 
-/** 지금 장면을 포함해 남은 장면 수 */
-export function remainingCount(draft: EditDraft): number {
-  return Math.max(0, draft.scenes.length - draft.cursor);
-}
-
-/** 하루의 마지막 장면까지 다 정했나 */
-export function isDone(draft: EditDraft): boolean {
-  return draft.cursor >= draft.scenes.length;
-}
-
-/** 방송 준비 끝(하루가 끝났고 칸이 모두 참) */
+/** 방송 준비 끝(세 칸이 다 참) */
 export function isReady(draft: EditDraft): boolean {
-  return isDone(draft) && emptyCount(draft) === 0;
+  return emptyCount(draft) === 0;
 }
 
-/** "넘긴다"가 되는가: 남은 장면 수가 빈칸 수보다 많아야 한다. 국장 카톡이 떠 있는 동안은 false */
-export function canPass(draft: EditDraft): boolean {
-  if (isDone(draft) || draft.chief === 'showing') return false;
-  return remainingCount(draft) > emptyCount(draft);
+/** 방송 순서(타임라인 순서)의 찬 칸 */
+export function airOrder(draft: EditDraft): TimelineEntry[] {
+  return entries(draft).filter((e): e is TimelineEntry => e !== null);
 }
 
-/** 다음 장면으로. MEMO_AT 번째 장면에 처음 닿으면 국장 카톡이 뜬다 */
-function advance(draft: EditDraft, slots: Slots = draft.slots): EditDraft {
-  const cursor = draft.cursor + 1;
-  const chief = draft.chief === 'pending' && cursor === MEMO_AT && cursor < draft.scenes.length ? 'showing' : draft.chief;
-  return { ...draft, slots, cursor, chief };
+/** 방송에 넣지 않은 장면(하루 순서) */
+export function unairedOf(draft: EditDraft): SceneId[] {
+  const kept = new Set(airOrder(draft).map((e) => e.sceneId));
+  return draft.scenes.filter((id) => !kept.has(id));
 }
 
-function withSlot(slots: Slots, slot: SlotIndex, entry: SlotEntry): Slots {
-  const next: [SlotEntry | null, SlotEntry | null, SlotEntry | null] = [slots[0], slots[1], slots[2]];
-  next[slot] = entry;
-  return next;
+/** 국장이 찍은 장면이 지금 타임라인에 있나 */
+export function chiefKept(draft: EditDraft): boolean {
+  return slotOf(draft, draft.chiefScene) >= 0;
 }
 
-/** "넣는다". 빈칸이 있으면 가장 앞 빈칸에 넣고 다음 장면으로('kept'), 꽉 찼으면 그대로 'full' */
-export function keepScene(draft: EditDraft): EditStep {
-  const sceneId = currentSceneId(draft);
-  if (sceneId === null || draft.chief === 'showing') return NOOP(draft);
-  const empty = entries(draft).findIndex((e) => e === null);
-  if (empty < 0) return { draft, event: { type: 'full' } };
-  const slot = empty as SlotIndex;
-  return { draft: advance(draft, withSlot(draft.slots, slot, { sceneId, byChief: false })), event: { type: 'kept', slot, sceneId } };
+/** 낚시 자막 개수(자막기가 있을 때만 센다) */
+export function baitCount(draft: EditDraft): number {
+  if (draft.tools !== 2) return 0;
+  return airOrder(draft).filter((e) => e.bait).length;
 }
 
-/** 칸의 장면과 지금 장면을 바꾼다(빠진 장면은 미방송분). 그 칸이 비어 있으면 그냥 넣는다 */
-export function swapInto(draft: EditDraft, slot: SlotIndex): EditStep {
-  const sceneId = currentSceneId(draft);
-  if (sceneId === null || draft.chief === 'showing') return NOOP(draft);
-  // 정수 0~2 만(1.5 같은 값은 배열에 엉뚱한 속성을 만들고 장면이 사라진다)
-  if (!(Number.isInteger(slot) && slot >= 0 && slot < SLOT_COUNT)) return NOOP(draft);
-  const old = draft.slots[slot];
-  // 찬 칸과 바꾸면 빈칸 수는 그대로인데 남은 장면은 하나 준다 = "넘긴다"와 같다.
-  // 넘길 수 없을 때(남은 장면 = 빈칸 수) 허용하면 하루가 끝나도 칸이 비므로 막는다
-  if (old && !canPass(draft)) return { draft, event: { type: 'mustKeep' } };
-  const next = advance(draft, withSlot(draft.slots, slot, { sceneId, byChief: false }));
-  if (!old) return { draft: next, event: { type: 'kept', slot, sceneId } };
-  return { draft: next, event: { type: 'swapped', slot, sceneId, out: old.sceneId } };
+/** 지금 타임라인의 논란 위험(0~1) = SCANDAL_RISK[낚시 개수]. 자막기가 없으면 0 */
+export function scandalRisk(draft: EditDraft): number {
+  return SCANDAL_RISK[Math.min(3, baitCount(draft))] ?? 0;
 }
 
-/** "넘긴다". 넘길 수 없으면 그대로 'mustKeep' */
-export function passScene(draft: EditDraft): EditStep {
-  const sceneId = currentSceneId(draft);
-  if (sceneId === null || draft.chief === 'showing') return NOOP(draft);
-  if (!canPass(draft)) return { draft, event: { type: 'mustKeep' } };
-  return { draft: advance(draft), event: { type: 'passed', sceneId } };
-}
-
-/** 점수가 가장 낮은 칸(같으면 앞 칸). 칸이 모두 비었으면 null */
-export function lowestSlot(draft: EditDraft, scenes: readonly Scene[]): SlotIndex | null {
-  const points = new Map(scenes.map((s) => [s.id, s.points] as const));
-  let best: SlotIndex | null = null;
-  let bestPoints = Infinity;
-  entries(draft).forEach((e, i) => {
-    if (!e) return;
-    const p = points.get(e.sceneId) ?? 0;
-    if (p < bestPoints) {
-      bestPoints = p;
-      best = i as SlotIndex;
-    }
-  });
-  return best;
+/** 방송 칸에 든 장면들로 본 주문의 지금 상태: need 는 넣었으면 지킨 것, forbid 는 하나라도 넣었으면 어긴 것 */
+export function orderMet(order: Order, aired: readonly SceneId[]): boolean {
+  const hit = aired.some((id) => order.scenes.includes(id));
+  return order.kind === 'need' ? hit : !hit;
 }
 
 /**
- * 국장 수락. 지금 장면이 byChief 로 칸에 들어간다: 빈칸이 있으면 가장 앞 빈칸, 없으면 점수가 가장 낮은 칸과 바꾼다.
- * 그리고 다음 장면으로. 카톡이 떠 있을 때만 받는다.
+ * 편집 화면의 주문 표시 상태.
+ *  need:   가리키는 장면이 올라가 있으면 'met', 아니면 'open'
+ *  forbid: 올라가 있으면 'broken', 아니면 세 칸이 다 찼을 때 'met', 그 전엔 'open'
  */
-export function acceptChief(draft: EditDraft, scenes: readonly Scene[]): EditStep {
-  const sceneId = currentSceneId(draft);
-  if (draft.chief !== 'showing' || sceneId === null) return NOOP(draft);
-  const empty = entries(draft).findIndex((e) => e === null);
-  const slot = (empty >= 0 ? empty : (lowestSlot(draft, scenes) ?? 0)) as SlotIndex;
-  const old = draft.slots[slot];
-  const accepted: EditDraft = { ...draft, chief: 'accepted' };
-  return {
-    draft: advance(accepted, withSlot(draft.slots, slot, { sceneId, byChief: true })),
-    event: { type: 'chiefApplied', slot, sceneId, out: old ? old.sceneId : null },
-  };
-}
-
-/** 국장 무시. 장면은 그대로 남고 플레이어가 직접 정한다 */
-export function ignoreChief(draft: EditDraft): EditStep {
-  if (draft.chief !== 'showing') return NOOP(draft);
-  return { draft: { ...draft, chief: 'ignored' }, event: { type: 'chiefIgnored' } };
-}
-
-/** 방송 순서(하루 순서)로 정렬한 칸 */
-export function airOrder(draft: EditDraft): SlotEntry[] {
-  const at = (id: SceneId): number => draft.scenes.indexOf(id);
-  return entries(draft)
-    .filter((e): e is SlotEntry => e !== null)
-    .slice()
-    .sort((a, b) => at(a.sceneId) - at(b.sceneId));
-}
-
-/** 방송에 넣지 않은 장면(하루 순서). 하루가 끝나기 전에 부르면 아직 안 나온 장면도 들어간다 */
-export function unairedOf(draft: EditDraft): SceneId[] {
-  const kept = new Set(entries(draft).filter((e): e is SlotEntry => e !== null).map((e) => e.sceneId));
-  return draft.scenes.filter((id) => !kept.has(id));
+export function orderState(draft: EditDraft): 'open' | 'met' | 'broken' {
+  const aired = airOrder(draft).map((e) => e.sceneId);
+  const ok = orderMet(draft.order, aired);
+  if (draft.order.kind === 'need') return ok ? 'met' : 'open';
+  return ok ? (isReady(draft) ? 'met' : 'open') : 'broken';
 }

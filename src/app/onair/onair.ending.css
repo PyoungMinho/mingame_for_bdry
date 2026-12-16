@@ -100,7 +100,12 @@
   flex: none; margin-top: 4px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
   border: 1px solid #3a4560; color: var(--ink); background: var(--face);
 }
-.oap-pick-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 16px; }
+.oap-pick-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.oap-pick-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 28px; }
+.oap-pick-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 32px; pointer-events: none; opacity: 0; transition: opacity 0.2s; background: linear-gradient(to top, var(--bg), rgba(11, 15, 26, 0)); }
+.oap-pick-fade.is-on { opacity: 1; }
+.oap-pick-group { margin: 0; }
+.oap-pick-guest { position: sticky; top: 0; z-index: 2; margin: 0; padding: 12px 2px 8px; font-size: 13px; line-height: 18px; font-weight: 700; color: var(--sub); background: var(--bg); }
 .oap-pick-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .oap-pick-card {
   display: flex; flex-direction: column; align-items: stretch; gap: 0; width: 100%; padding: 6px 6px 10px;

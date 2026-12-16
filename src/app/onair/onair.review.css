@@ -1,0 +1,107 @@
+/* /onair 주간 시청률 회의 화면 전용. 접두어 .oap-rev-. 공통 값(색 변수·버튼)은 onair.css 의 것을 쓴다.
+   움직임은 transform·opacity 만. 애니메이션은 모두 `both` 이고 끝 상태가 기본값이라
+   "움직임 줄이기"(onair.css 의 전역 animation: none)에서 자동으로 끝난 모양이 된다.
+   is-wait → is-in 은 opacity 0 → 애니메이션으로만 바뀐다(both 가 이기는 문제를 피해 wait 쪽은 애니메이션이 없다). */
+
+.oap-rev { background: var(--bg); }
+.oap-rev-sound { position: absolute; z-index: 5; top: calc(env(safe-area-inset-top) + 6px); right: 6px; }
+.oap-rev-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+.oap-rev-head { flex: none; padding: 16px 56px 6px 20px; }
+.oap-rev-title { margin: 0; font-size: 20px; line-height: 28px; font-weight: 800; letter-spacing: -0.01em; }
+
+.oap-rev-main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 4px 16px 0; }
+.oap-rev-main.is-thump { animation: oap-rev-thump 0.26s ease-out both; }
+
+/* ───────── 막대그래프 ───────── */
+.oap-rev-chart { flex: none; padding: 8px 12px 8px; border-radius: 14px; background: var(--face); border: 1px solid var(--line); }
+.oap-rev-legend { margin: 0 0 14px; display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--yellow); }
+.oap-rev-legend i { display: block; width: 22px; height: 0; border-top: 2px dashed var(--yellow); }
+.oap-rev-plotwrap { position: relative; }
+.oap-rev-plot { position: relative; height: 96px; margin-left: 26px; }
+.oap-rev-grid { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--line); }
+.oap-rev-grid em { position: absolute; right: 100%; top: -7px; margin-right: 6px; font-style: normal; font-size: 10px; line-height: 14px; color: var(--sub); font-variant-numeric: tabular-nums; }
+.oap-rev-target { position: absolute; left: -4px; right: 0; height: 0; z-index: 3; border-top: 2px dashed var(--yellow); }
+.oap-rev-cols { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; display: flex; gap: 14px; padding: 0 10px; }
+.oap-rev-col { position: relative; flex: 1; min-width: 0; }
+.oap-rev-bar { position: absolute; left: 14%; right: 14%; bottom: 0; border-radius: 6px 6px 0 0; transform-origin: bottom; animation: oap-rev-grow 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.oap-rev-bar.is-hit { background: var(--yellow); }
+.oap-rev-bar.is-miss { background: #5a6680; }
+.oap-rev-val { position: absolute; left: 0; right: 0; z-index: 4; text-align: center; font-size: 13px; line-height: 16px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; animation: oap-fade-in 0.3s ease-out both; text-shadow: 0 0 3px var(--face), 0 0 3px var(--face), 0 0 6px var(--face); }
+.oap-rev-labels { margin: 6px 0 0 26px; padding: 0 10px; list-style: none; display: flex; gap: 14px; }
+.oap-rev-labels li { flex: 1; min-width: 0; text-align: center; }
+.oap-rev-labels b { display: block; font-size: 12px; line-height: 16px; font-weight: 800; }
+.oap-rev-labels span { display: block; font-size: 11px; line-height: 14px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ───────── 평균 + 도장 ───────── */
+.oap-rev-avgrow { position: relative; flex: none; height: 62px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
+.oap-rev-avg { display: flex; flex-direction: column; justify-content: center; }
+.oap-rev-avglabel { font-size: 13px; line-height: 16px; color: var(--sub); }
+.oap-rev-avgnum { margin: 0; font-size: 42px; line-height: 44px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.oap-rev-avgnum span { margin-left: 2px; font-size: 20px; }
+.oap-rev.is-pass .oap-rev-avgnum { color: var(--yellow); }
+.oap-rev-stamp {
+  flex: none; padding: 6px 14px; border: 3px solid currentColor; border-radius: 8px;
+  font-size: 24px; line-height: 30px; font-weight: 800; letter-spacing: 0.04em; white-space: nowrap;
+  transform: rotate(-8deg); animation: oap-rev-stamp 0.32s cubic-bezier(0.3, 0, 0.4, 1) both;
+}
+.oap-rev-stamp.is-pass { color: var(--yellow); box-shadow: inset 0 0 0 2px rgba(255, 210, 63, 0.25); }
+.oap-rev-stamp.is-fail { color: #8a94a8; opacity: 0.85; text-shadow: 0 0 2px rgba(138, 148, 168, 0.8); box-shadow: 0 0 3px rgba(138, 148, 168, 0.5); }
+
+/* ───────── 서류 ───────── */
+.oap-rev-slot { flex: none; min-height: 84px; display: flex; align-items: center; }
+.oap-rev-slot.is-fail { min-height: 126px; }
+.oap-rev-paper { width: 100%; padding: 10px 16px 12px; border-radius: 3px; background: #f3ecdc; color: #2b2a26; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5); transform: rotate(-1.2deg); }
+.oap-rev-paper h2 { margin: 0 0 6px; padding-bottom: 5px; border-bottom: 1px solid #cfc5ac; font-size: 15px; line-height: 20px; font-weight: 800; letter-spacing: 0.4em; text-align: center; }
+.oap-rev-body { margin: 0 0 8px; font-size: 13px; line-height: 19px; word-break: keep-all; }
+.oap-rev-rank { margin: 0; font-size: 18px; line-height: 26px; font-weight: 800; text-align: center; }
+.oap-rev-paper.is-wait, .oap-rev-chief.is-wait, .oap-rev-next.is-wait { opacity: 0; }
+.oap-rev-paper.is-in { animation: oap-rev-paper 0.4s ease-out both; }
+.oap-rev-chief.is-in { animation: oap-in-up 0.35s 0.25s ease-out both; }
+.oap-rev-next.is-in { animation: oap-fade-in 0.35s 0.4s ease-out both; }
+
+/* ───────── 국장 · 다음 주 ───────── */
+.oap-rev-chief .oap-bubble p { font-size: 15px; line-height: 1.4; }
+.oap-rev-next { flex: none; margin: 0; text-align: center; font-size: 12px; line-height: 16px; color: var(--sub); }
+
+/* ───────── 버튼 ───────── */
+.oap-rev-foot { flex: none; min-height: 52px; box-sizing: content-box; padding: 8px 16px 14px; display: flex; }
+.oap-rev-btn { animation: oap-in-up 0.35s ease-out both; }
+.oap-rev-btn:disabled { opacity: 0.6; }
+
+@keyframes oap-rev-grow { from { transform: scaleY(0); } to { transform: none; } }
+@keyframes oap-rev-stamp {
+  0% { opacity: 0; transform: rotate(-2deg) scale(2.4); }
+  60% { opacity: 1; transform: rotate(-9deg) scale(0.93); }
+  100% { opacity: 1; transform: rotate(-8deg) scale(1); }
+}
+@keyframes oap-rev-paper {
+  from { opacity: 0; transform: translateY(18px) rotate(-3deg); }
+  to { opacity: 1; transform: rotate(-1.2deg); }
+}
+@keyframes oap-rev-thump { 0% { transform: none; } 30% { transform: translateY(4px); } 60% { transform: translateY(-2px); } 100% { transform: none; } }
+
+/* 4판: 재편집 버튼 둘 */
+.oap-rev-bar.is-retry { box-shadow: 0 0 0 2px var(--ink); }
+.oap-rev-retried { display: block; margin: 1px auto 0; width: max-content; max-width: 100%; padding: 0 5px; border-radius: 3px; border: 1px solid var(--yellow); color: var(--yellow); font-size: 10px; line-height: 13px; font-style: normal; font-weight: 800; }
+.oap-rev-foot.has-retry { flex-direction: column; gap: 6px; padding-top: 4px; }
+.oap-rev-retrynote { margin: 0; text-align: center; font-size: 12px; line-height: 16px; color: var(--sub); animation: oap-fade-in 0.3s ease-out both; }
+.oap-rev-skip { min-height: 44px; color: var(--sub); background: transparent; }
+@media (max-height: 759px) {
+  /* 버튼 둘이 바닥에 붙지 않게 그래프를 조금 더 줄인다(아래 여백 약 12px) */
+  .oap-rev.has-retry .oap-rev-plot { height: 68px; }
+  .oap-rev.has-retry .oap-rev-main { gap: 8px; }
+  .oap-rev.has-retry .oap-rev-avgrow { height: 54px; }
+  .oap-rev.has-retry .oap-rev-slot.is-fail { min-height: 112px; }
+}
+
+/* 키가 큰 화면은 그래프를 키우고, 작은 화면은 줄인다 */
+@media (min-height: 760px) {
+  /* 키 큰 폰: 표를 키우고 남는 높이는 위아래로 나눈다(아래만 휑하게 비지 않게) */
+  .oap-rev-plot { height: 200px; }
+  .oap-rev-main { gap: 16px; justify-content: center; padding-bottom: 12px; }
+}
+@media (max-height: 620px) {
+  .oap-rev-plot { height: 70px; }
+  .oap-rev-main { gap: 6px; }
+}

@@ -1,0 +1,167 @@
+/* 4판 편집 책상(EditScreen). 선택자는 모두 .oap-desk… 로 시작한다. 색은 onair.css 의 변수만. 움직임은 transform·opacity 만 */
+
+/* 360×660 높이표: 머리 44 · 요청 2줄 67 · [모니터 남는 만큼, 최소 150] · 버튼 줄 44 · 원본 146 · 타임라인 92 · 방송 52 · 여백 위아래 합 약 50 */
+.oap-desk-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 14px calc(10px + env(safe-area-inset-bottom));
+}
+
+/* 1. 머리줄 */
+.oap-desk-top { height: 44px; flex: none; display: flex; align-items: center; gap: 6px; }
+.oap-desk-top .oap-sound { margin-right: -12px; }
+.oap-desk-top .oap-show { flex: 1; min-width: 0; padding-left: 4px; line-height: 1.3; display: flex; flex-direction: column; align-items: flex-end; overflow: hidden; color: #c9d0de; white-space: nowrap; }
+
+/* 2. 요청 두 줄 */
+.oap-desk-asks { flex: none; display: flex; flex-direction: column; gap: 3px; margin-top: 2px; }
+.oap-desk .oap-desk-ask { height: 32px; min-height: 32px; max-height: 32px; padding: 0 8px; }
+.oap-desk .oap-desk-ask .oap-order-line-text, .oap-desk-chief .oap-order-line-text { font-size: 11.5px; line-height: 1.25; }
+.oap-desk-chiefslot { height: 32px; overflow: hidden; }
+.oap-desk-chief {
+  height: 32px; padding: 0 8px; display: flex; align-items: center; gap: 8px; border-radius: 8px;
+  background: #1f2740; border: 1px solid #34405e; color: var(--sub);
+  animation: oap-desk-drop 0.38s cubic-bezier(0.3, 0.9, 0.3, 1) both;
+}
+.oap-desk-chief b { font-weight: 800; color: var(--ink); }
+.oap-desk-chief.is-kept .oap-order-tag { color: var(--yellow); }
+.oap-desk-chief .oap-order-line-text { flex: 1; min-width: 0; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@keyframes oap-desk-drop { from { opacity: 0; transform: translateY(-130%); } to { opacity: 1; transform: none; } }
+
+/* 3. 모니터 */
+.oap-desk-mon { flex: 1 1 0; min-height: 150px; margin-top: 6px; padding: 5px; }
+.oap-desk-screen {
+  height: 100%; border-radius: 8px; background: #05080f;
+  box-shadow: 0 0 0 1px #3a4560, 0 0 0 4px var(--face), 0 0 0 5px var(--line);
+}
+.oap-desk-pic { position: absolute; inset: 0; animation: oap-desk-cut 0.2s ease-out both; }
+@keyframes oap-desk-cut { from { opacity: 0.3; } to { opacity: 1; } }
+.oap-desk-corners {
+  position: absolute; inset: 5px; pointer-events: none; opacity: 0.55;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 0 / 12px 1.5px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 0 0 / 1.5px 12px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 100% 0 / 12px 1.5px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 100% 0 / 1.5px 12px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 0 100% / 12px 1.5px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 0 100% / 1.5px 12px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 100% 100% / 12px 1.5px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 100% 100% / 1.5px 12px no-repeat;
+}
+.oap-desk-tcrow { position: absolute; z-index: 2; top: 9px; left: 10px; right: 10px; display: flex; align-items: center; gap: 6px; pointer-events: none; }
+.oap-desk-tc {
+  padding: 0 8px; border-radius: 5px; background: rgba(5, 8, 15, 0.72); color: var(--ink);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 26px; line-height: 34px; font-weight: 700; letter-spacing: 0.02em; font-variant-numeric: tabular-nums;
+}
+.oap-desk-idx { font-size: 11px; line-height: 1.2; color: var(--ink); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); font-variant-numeric: tabular-nums; }
+.oap-desk-spacer { flex: 1; }
+.oap-desk-chip { padding: 2px 7px; border-radius: 999px; font-size: 11px; line-height: 1.3; font-weight: 800; white-space: nowrap; }
+.oap-desk-chip--chief { background: var(--ink); color: var(--bg); }
+.oap-desk-chip--slot { background: var(--yellow); color: #111; }
+.oap-desk-hint { flex: 0 1 auto; max-width: 52%; font-size: 11px; line-height: 1.25; text-align: right; color: var(--ink); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); }
+.oap-desk-cap { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; padding: 30px 12px 9px; background: linear-gradient(to bottom, transparent, rgba(5, 8, 15, 0.92) 62%); animation: oap-desk-cut 0.2s ease-out both; }
+.oap-desk-cap-title { display: block; font-size: 16px; line-height: 1.3; font-weight: 800; }
+.oap-desk-cap-line { display: block; margin-top: 2px; font-size: 13px; line-height: 1.35; color: #dfe4ee; }
+.oap-desk-baitmark { margin-left: 6px; padding: 1px 5px; border-radius: 3px; background: var(--yellow); color: #111; font-style: normal; font-size: 10px; font-weight: 800; vertical-align: 1px; }
+.oap-desk-note {
+  position: absolute; z-index: 5; top: 0; left: 0; right: 0; min-height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 0 0 10px;
+  background: rgba(20, 26, 41, 0.96); border-bottom: 2px solid var(--yellow); animation: oap-fade-in 0.25s ease-out both;
+}
+.oap-desk-note p { flex: 1; margin: 0; font-size: 11.5px; line-height: 1.3; }
+.oap-desk-note-x { flex: none; min-width: 64px; min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: var(--yellow); font-size: 13px; font-weight: 800; cursor: pointer; }
+
+/* 주 버튼 줄 */
+.oap-desk-act { flex: none; height: 44px; margin-top: 6px; display: flex; gap: 8px; }
+.oap-desk .oap-desk-main-btn { flex: 1; min-height: 44px; min-width: 0; padding: 0 12px; font-size: 15px; }
+.oap-desk-cappick { position: relative; flex: none; display: flex; border: 1px solid #3a4560; border-radius: 14px; overflow: hidden; }
+.oap-desk-opt { position: relative; min-width: 66px; min-height: 42px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: transparent; color: var(--sub); font-size: 14px; font-weight: 700; cursor: pointer; }
+.oap-desk-opt.is-on { background: rgba(255, 210, 63, 0.14); color: var(--ink); }
+.oap-desk-dot { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 2px solid #5a6680; }
+.oap-desk-opt.is-on .oap-desk-dot { border-color: var(--yellow); background: radial-gradient(circle, var(--yellow) 0 38%, transparent 42%); }
+
+/* 4. 원본 8장 */
+.oap-desk-bin { flex: none; margin-top: 6px; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 70px; gap: 6px; }
+.oap-desk-cell {
+  position: relative; min-width: 0; padding: 3px; display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--face); color: var(--ink); cursor: pointer; transition: border-color 0.15s;
+}
+.oap-desk-cell.is-sel { border-color: var(--yellow); box-shadow: 0 0 0 1px var(--yellow); }
+.oap-desk-cellart { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 3px; background: #0f1422; }
+.oap-desk-cell.is-used .oap-fill { opacity: 0.45; }
+.oap-desk-badge { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--yellow); color: #111; font-size: 12px; line-height: 1; font-weight: 800; }
+.oap-desk-ctag { position: absolute; right: 2px; bottom: 2px; padding: 0 4px; border-radius: 3px; background: var(--ink); color: var(--bg); font-style: normal; font-size: 10px; line-height: 14px; font-weight: 800; }
+.oap-desk-celltime { flex: none; height: 13px; text-align: center; color: var(--sub); font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; line-height: 13px; font-variant-numeric: tabular-nums; }
+.oap-desk-cell.is-sel .oap-desk-celltime { color: var(--ink); }
+
+/* 5. 타임라인 */
+.oap-desk-tl { flex: none; margin-top: 8px; }
+.oap-desk-tl.is-shake { animation: oap-desk-shake 0.3s ease-out both; }
+@keyframes oap-desk-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-5px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } }
+.oap-desk-tlhead { height: 16px; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; line-height: 16px; color: var(--sub); }
+.oap-desk-tllabel { font-weight: 700; letter-spacing: 0.04em; }
+.oap-desk-ask-pick { font-size: 12px; font-weight: 800; color: var(--yellow); }
+.oap-desk-risk { font-weight: 800; font-variant-numeric: tabular-nums; transition: color 0.3s; }
+.oap-desk-risk--0 { color: var(--sub); }
+.oap-desk-risk--1 { color: color-mix(in srgb, var(--yellow) 45%, #ff6a5e); }
+.oap-desk-risk--2 { color: #ff6a5e; }
+.oap-desk-risk--3 { color: var(--red); }
+.oap-desk-slots { display: flex; gap: 6px; }
+.oap-desk-slots.has-swap { gap: 44px; }
+.oap-desk-slotwrap { position: relative; flex: 1 1 0; min-width: 0; }
+.oap-desk-slot {
+  position: relative; width: 100%; height: 72px; padding: 9px 5px 6px; display: flex; flex-direction: column; gap: 3px; border: 1px solid var(--line); border-radius: 4px;
+  background: var(--face); color: var(--ink); cursor: pointer; text-align: left;
+}
+.oap-desk-slot.is-empty { cursor: default; }
+.oap-desk-slot::before, .oap-desk-slot::after {
+  content: ''; position: absolute; left: 5px; right: 5px; height: 4px; border-radius: 1px; pointer-events: none;
+  background-image: repeating-linear-gradient(to right, #3b4763 0 6px, transparent 6px 12px);
+}
+.oap-desk-slot::before { top: 2px; }
+.oap-desk-slot::after { bottom: 2px; }
+.oap-desk-slot.is-sel { border-color: var(--yellow); box-shadow: 0 0 0 1px var(--yellow); }
+.oap-desk-slot.is-empty { border-style: dashed; border-color: #3a4560; background: transparent; }
+.oap-desk-slot.is-pick { border: 2px dashed var(--yellow); animation: oap-desk-pick 0.9s ease-in-out infinite alternate; }
+@keyframes oap-desk-pick { from { opacity: 0.7; } to { opacity: 1; } }
+.oap-desk-slot.is-unplug { animation: oap-desk-flash 0.25s ease-out both; }
+@keyframes oap-desk-flash { from { opacity: 0.3; } to { opacity: 1; } }
+.oap-desk-slotart { position: relative; flex: 1; min-height: 0; border-radius: 2px; background: #0f1422; }
+.oap-desk-slotart--empty { background: transparent; display: flex; align-items: center; justify-content: center; }
+.oap-desk-slotin { position: absolute; inset: 0; display: block; overflow: hidden; border-radius: 2px; }
+.oap-desk-slotin.is-plug { animation: oap-desk-plug 0.28s cubic-bezier(0.3, 0.9, 0.3, 1) both; z-index: 3; }
+@keyframes oap-desk-plug { from { opacity: 0; transform: translateY(-24px) scale(1.14); } to { opacity: 1; transform: none; } }
+.oap-desk-slotin.is-swap-from-right, .oap-desk-slotin.is-swap-from-left { z-index: 3; animation: oap-desk-swap 0.28s cubic-bezier(0.3, 0.9, 0.3, 1) both; }
+@keyframes oap-desk-swap { from { transform: translateX(calc(var(--n, 1) * (100% + 54px))); } to { transform: none; } }
+.oap-desk-slotnum { position: absolute; z-index: 2; top: 2px; left: 2px; min-width: 14px; height: 14px; padding: 0 3px; display: flex; align-items: center; justify-content: center; border-radius: 3px; background: rgba(5, 8, 15, 0.78); color: var(--ink); font-size: 10px; line-height: 1; font-weight: 800; }
+.oap-desk-slotnum--big { position: static; background: transparent; color: var(--sub); font-size: 22px; height: auto; opacity: 0.55; }
+.oap-desk-baittag { position: absolute; z-index: 2; right: 2px; bottom: 2px; padding: 0 4px; border-radius: 3px; background: var(--yellow); color: #111; font-style: normal; font-size: 10px; line-height: 14px; font-weight: 800; }
+.oap-desk-baittag.is-pop { animation: oap-desk-pop 0.26s ease-out both; }
+@keyframes oap-desk-pop { 0% { opacity: 0; transform: scale(0.5); } 60% { opacity: 1; transform: scale(1.2); } 100% { opacity: 1; transform: none; } }
+.oap-desk-slottext { flex: none; height: 13px; display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 10.5px; line-height: 13px; }
+.oap-desk-slottime { flex: none; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 700; }
+.oap-desk-slottitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sub); }
+.oap-desk-locked { font-weight: 600; }
+
+/* 칸 사이 ⇄ */
+.oap-desk-swap { position: absolute; z-index: 4; top: 14px; left: 100%; width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--ink); cursor: pointer; }
+.oap-desk-swap::before { content: ''; position: absolute; width: 30px; height: 30px; border-radius: 50%; background: var(--face); border: 1px solid #5a6680; transition: transform 0.12s; }
+.oap-desk-swap > svg { position: relative; }
+.oap-desk-swap:active::before { transform: scale(0.9); }
+.oap-desk-swap.is-off { opacity: 0.38; cursor: default; }
+.oap-desk-swap.is-fresh::after, .oap-desk-cappick.is-fresh::after {
+  content: ''; position: absolute; inset: 4px; border: 2px solid var(--yellow); border-radius: 50%; pointer-events: none; animation: oap-desk-flare 0.9s ease-out 3 both;
+}
+.oap-desk-cappick.is-fresh::after { inset: 0; border-radius: 14px; }
+@keyframes oap-desk-flare { 0% { opacity: 0; transform: scale(0.85); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.25); } }
+
+/* 6. 방송 내보내기 */
+.oap-desk .oap-desk-air { flex: none; width: 100%; min-height: 52px; margin-top: 8px; border-color: #3a4560; font-size: 15px; }
+.oap-desk .oap-desk-air.is-ready { background: var(--yellow); border-color: var(--yellow); color: #111; animation: oap-desk-ready 0.3s ease-out both; }
+@keyframes oap-desk-ready { from { opacity: 0.5; transform: scale(0.97); } to { opacity: 1; transform: none; } }
+
+/* 방송 직전 잠금 */
+.oap-desk-airing { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(5, 8, 15, 0.86); animation: oap-fade-in 0.2s ease-out both; }
+.oap-desk-airing p { margin: 0; font-size: 20px; line-height: 1.3; font-weight: 800; }
+.oap-desk-airing i { display: block; width: 120px; height: 2px; background: var(--yellow); transform-origin: left; animation: oap-desk-sweep 0.5s ease-out both; }
+@keyframes oap-desk-sweep { from { transform: scaleX(0); } to { transform: none; } }

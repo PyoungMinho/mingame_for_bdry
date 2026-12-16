@@ -8,4 +8,4 @@ export * from './rng';
 export * from './day';
 export * from './engine';
 export * from './storage';
-export { CONTENT, CONTENT_PLACEHOLDER, CONTENT_VERSION, BANNED_WORDS, BANNED_PROGRAM_NAMES, CONTENT_RULES, validateContent } from './content';
+export { CONTENT, CONTENT_PLACEHOLDER, CONTENT_VERSION, baitOf, BANNED_WORDS, BANNED_PROGRAM_NAMES, CONTENT_RULES, validateContent } from './content';

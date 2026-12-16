@@ -6,20 +6,20 @@
  *
  * 규칙
  *  - **절대 throw 하지 않는다.** localStorage 가 막히면(사생활 보호 모드 등) 메모리 저장소로 대신하고 persistent=false.
- *  - 저장 시점: 사원증 발급 / 편이 끝날 때(S5 진입) / 상영을 다 본 때(screeningSeen) / 크레딧 만들기(picks). 편집 중에는 저장하지 않는다.
+ *  - 저장 시점: 사원증 발급 / 편이 끝날 때 / 주간 회의를 본 때(reviewsSeen) / 상영을 다 본 때(screeningSeen) / 크레딧 만들기(picks). 편집 중에는 저장하지 않는다.
  *  - 읽을 때 구조·값 범위·장면 ID 존재를 전부 검사하고 **아는 필드만** 복사한다. 하나라도 깨졌으면 키를 지우고
  *    { kind: 'corrupt', prefill } (읽을 수 있던 나이·별명만). v 가 현재 CONTENT_VERSION 과 달라도 장면 ID가 모두 있으면 읽는다
  *    (ID는 바뀌지 않는 약속이므로). 모르는 ID가 있으면 corrupt.
  *  - 별명은 이 기기에만 저장된다(서버로 보내지 않음).
  */
-import { AGE_MAX, AGE_MIN, EPISODES_PER_SEASON, NICK_MAX, PICK_MAX, PLAY_BANDS, SCENES_PER_DAY, SLOT_COUNT } from './constants';
+import { AGE_MAX, AGE_MIN, EPISODES_PER_SEASON, FLOW_SUMS, EPISODES_PER_WEEK, NICK_MAX, PICK_MAX, SCENES_PER_DAY, SLOT_COUNT, WEEK_COUNT } from './constants';
 import { charCount } from './format';
-import { bandOfAge } from './engine';
-import type { EpisodeRecord, LoadResult, PlayBand, Prefs, ResumePoint, Scene, SceneId, Season } from './types';
+import { homeDayOf, reviewDue, weekOf } from './engine';
+import type { ContentBundle, DayId, EpisodeOrdinal, EpisodeRecord, LoadResult, Prefs, ResumePoint, SceneId, Season } from './types';
 
 export const STORAGE_KEYS = {
-  /** v2 = 2판(한 편 = 하루 8장면). 1판 저장(v1)은 읽지 않는다 — 모양이 달라 이어 할 수 없다 */
-  season: 'air:season:v2',
+  /** v4 = 4판(편집 책상·장비·낚시 자막·재편집). 1~3판 저장(v1~v3)은 읽지 않는다 — 모양이 달라 이어 할 수 없다 */
+  season: 'air:season:v4',
   prefs: 'air:prefs:v1',
 } as const;
 
@@ -72,6 +72,8 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const isInt = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
 const CHIEF_VALUES = ['accepted', 'ignored'] as const;
 
+type Known = Pick<ContentBundle, 'scenes' | 'days' | 'dayOrder'>;
+
 function readIds(v: unknown, known: ReadonlySet<string>, min: number, max: number): SceneId[] | null {
   if (!Array.isArray(v) || v.length < min || v.length > max) return null;
   const out: SceneId[] = [];
@@ -82,70 +84,95 @@ function readIds(v: unknown, known: ReadonlySet<string>, min: number, max: numbe
   return out;
 }
 
-function readEpisode(v: unknown, known: ReadonlySet<string>): EpisodeRecord | null {
+function readEpisode(v: unknown, content: Known): EpisodeRecord | null {
   if (!isRecord(v)) return null;
-  if (!isInt(v.band, 2, 4) || !PLAY_BANDS.includes(v.band as PlayBand)) return null;
-  if (!isInt(v.ordinal, 0, 2)) return null;
-  // 하루 8장 = 방송 3 + 미방송 5 이고, 한 편 안에서 같은 장면이 두 번 나올 수 없다. 모두 그 나이대의 장면이어야 한다
-  const aired = readIds(v.aired, known, SLOT_COUNT, SLOT_COUNT);
-  const unaired = readIds(v.unaired, known, SCENES_PER_DAY - SLOT_COUNT, SCENES_PER_DAY - SLOT_COUNT);
+  if (typeof v.day !== 'string' || !content.dayOrder.includes(v.day as DayId)) return null;
+  const day = v.day as DayId;
+  if (!isInt(v.ordinal, 0, EPISODES_PER_SEASON - 1)) return null;
+  // 하루 8장 = 방송 3 + 미방송 5 이고, 한 편 안에서 같은 장면이 두 번 나올 수 없다. 모두 그 하루의 장면이어야 한다
+  const dayIds = new Set<string>(content.scenes.filter((s) => s.day === day).map((s) => s.id));
+  const aired = readIds(v.aired, dayIds, SLOT_COUNT, SLOT_COUNT);
+  const unaired = readIds(v.unaired, dayIds, SCENES_PER_DAY - SLOT_COUNT, SCENES_PER_DAY - SLOT_COUNT);
   if (!aired || !unaired) return null;
   const all = [...aired, ...unaired];
   if (new Set(all).size !== all.length) return null;
-  if (all.some((id) => !id.startsWith(`b${v.band}-`))) return null;
   if (typeof v.chief !== 'string' || !(CHIEF_VALUES as readonly string[]).includes(v.chief)) return null;
+  if (!isRecord(v.order) || typeof v.order.id !== 'string' || typeof v.order.met !== 'boolean') return null;
+  if (!content.days[day].orders.some((o) => o.id === (v.order as { id: string }).id)) return null;
   if (!isInt(v.ratingTenths, 0, 3000)) return null;
+  // 4판: 낚시 개수 0~3, 논란은 낚시가 있을 때만, 흐름 합은 FLOW_SUMS 중 하나, 재편집 표시
+  if (!isInt(v.baits, 0, SLOT_COUNT)) return null;
+  if (typeof v.scandal !== 'boolean' || (v.scandal && v.baits === 0)) return null;
+  if (typeof v.flowTenths !== 'number' || !FLOW_SUMS.includes(v.flowTenths)) return null;
+  if (typeof v.retried !== 'boolean') return null;
   return {
-    band: v.band as PlayBand,
-    ordinal: v.ordinal as 0 | 1 | 2,
+    day,
+    ordinal: v.ordinal as EpisodeOrdinal,
     aired: aired as unknown as EpisodeRecord['aired'],
     unaired,
     chief: v.chief as EpisodeRecord['chief'],
+    order: { id: v.order.id, met: v.order.met },
     ratingTenths: v.ratingTenths,
+    baits: v.baits,
+    scandal: v.scandal,
+    flowTenths: v.flowTenths,
+    retried: v.retried,
   };
 }
 
 /** 구조·값 범위·장면 ID 를 전부 검사하고 아는 필드만 복사한다. 하나라도 깨졌으면 null */
-function readSeason(raw: unknown, known: ReadonlySet<string>): Season | null {
+function readSeason(raw: unknown, content: Known): Season | null {
   if (!isRecord(raw)) return null;
   if (!isInt(raw.v, 0, 1e9)) return null;
   if (!isInt(raw.seed, 0, 4294967295)) return null;
   if (!isInt(raw.age, AGE_MIN, AGE_MAX)) return null;
   if (typeof raw.nickname !== 'string' || charCount(raw.nickname) > NICK_MAX) return null;
-  const band = bandOfAge(raw.age);
-  if (!isInt(raw.band, 2, 4) || raw.band !== band) return null;
+  const home = homeDayOf(raw.age, content);
+  if (raw.home !== home) return null;
   if (typeof raw.issuedOn !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw.issuedOn)) return null;
   if (!Array.isArray(raw.episodes) || raw.episodes.length > EPISODES_PER_SEASON) return null;
   const episodes: EpisodeRecord[] = [];
-  const seen = new Set<SceneId>();
   for (const e of raw.episodes) {
-    const r = readEpisode(e, known);
-    if (!r || episodes.some((x) => x.band === r.band)) return null;
-    // 편 순서는 기록 순서와 같고, 첫 편은 언제나 내 나이대(canOpenProgram). 편끼리 장면이 겹치지 않는다
+    const r = readEpisode(e, content);
+    if (!r || episodes.some((x) => x.day === r.day)) return null;
+    // 편 순서는 기록 순서와 같고, 첫 편은 언제나 또래 편(canOpenProgram)
     if (r.ordinal !== episodes.length) return null;
-    if (episodes.length === 0 && r.band !== band) return null;
-    for (const id of [...r.aired, ...r.unaired]) {
-      if (seen.has(id)) return null;
-      seen.add(id);
-    }
+    if (episodes.length === 0 && r.day !== home) return null;
     episodes.push(r);
+  }
+  // 주간 회의는 그 주 세 편이 끝난 뒤에만 볼 수 있다
+  if (!isInt(raw.reviewsSeen, 0, WEEK_COUNT)) return null;
+  if (raw.reviewsSeen > Math.floor(episodes.length / EPISODES_PER_WEEK)) return null;
+  // 회의를 안 본 채 다음 주 편을 할 수는 없다
+  if (episodes.length > EPISODES_PER_WEEK * (raw.reviewsSeen + 1)) return null;
+  // 4판: 주마다 재편집은 한 번. retried[주] 와 그 주의 재편집 기록 수(0·1)가 맞아야 한다
+  if (!Array.isArray(raw.retried) || raw.retried.length !== WEEK_COUNT || raw.retried.some((x) => typeof x !== 'boolean')) return null;
+  const retried: [boolean, boolean] = [raw.retried[0] as boolean, raw.retried[1] as boolean];
+  for (let w = 0; w < WEEK_COUNT; w++) {
+    const n = episodes.filter((e) => e.retried && weekOf(e.ordinal) === w).length;
+    if (n !== (retried[w] ? 1 : 0)) return null;
+    // 재편집은 그 주 세 편이 끝난 뒤(회의에서)만 할 수 있다
+    if (retried[w] && episodes.length < EPISODES_PER_WEEK * (w + 1)) return null;
   }
   if (typeof raw.screeningSeen !== 'boolean') return null;
   let picks: SceneId[] | null = null;
   if (raw.picks !== null && raw.picks !== undefined) {
-    picks = readIds(raw.picks, known, 0, PICK_MAX);
+    picks = readIds(raw.picks, new Set<string>(content.scenes.map((s) => s.id)), 0, PICK_MAX);
     if (!picks || new Set(picks).size !== picks.length) return null;
   }
-  // 3편을 다 하기 전에 엔딩 단계 값이 있을 수는 없다
-  if ((raw.screeningSeen || picks !== null) && episodes.length < EPISODES_PER_SEASON) return null;
+  // 6편과 마지막 회의를 마치기 전에 엔딩 단계 값이 있을 수는 없다
+  const ended = episodes.length >= EPISODES_PER_SEASON && raw.reviewsSeen >= WEEK_COUNT;
+  if ((raw.screeningSeen || picks !== null) && !ended) return null;
   return {
     v: raw.v,
     seed: raw.seed,
     age: raw.age,
     nickname: raw.nickname,
-    band: raw.band as PlayBand,
+    home,
     issuedOn: raw.issuedOn,
     episodes,
+    reviewsSeen: raw.reviewsSeen,
+    retried,
     screeningSeen: raw.screeningSeen,
     picks,
   };
@@ -160,7 +187,7 @@ function prefillOf(raw: unknown): { age: number | null; nickname: string | null 
 }
 
 /** 저장된 시즌 읽기. 위 규칙대로 none / ok / corrupt. resumeAt 은 resumePointOf(season) */
-export function loadSeason(storage: StorageLike, scenes: readonly Scene[]): LoadResult {
+export function loadSeason(storage: StorageLike, content: Pick<ContentBundle, 'scenes' | 'days' | 'dayOrder'>): LoadResult {
   let text: string | null = null;
   try {
     text = storage.getItem(STORAGE_KEYS.season);
@@ -172,7 +199,7 @@ export function loadSeason(storage: StorageLike, scenes: readonly Scene[]): Load
   let season: Season | null = null;
   try {
     parsed = JSON.parse(text);
-    season = readSeason(parsed, new Set(scenes.map((s) => s.id)));
+    season = readSeason(parsed, content);
   } catch {
     season = null;
   }
@@ -206,11 +233,13 @@ export function clearSeason(storage: StorageLike): void {
 
 /**
  * 이어 하기로 돌아갈 곳.
- *  picks 있음 → 'credits' / screeningSeen → 'prompt'(상영 다시 안 봄) / 3편 끝 → 'finale'(마지막 밤부터) / 그 밖 → 'schedule'
+ *  picks 있음 → 'credits' / screeningSeen → 'prompt'(상영 다시 안 봄) / 봐야 할 주간 회의가 있음 → 'review'
+ *  6편과 회의를 다 마침 → 'finale'(마지막 밤부터) / 그 밖 → 'schedule'
  */
 export function resumePointOf(season: Season): ResumePoint {
   if (season.picks !== null) return 'credits';
   if (season.screeningSeen) return 'prompt';
+  if (reviewDue(season) !== null) return 'review';
   if (season.episodes.length >= EPISODES_PER_SEASON) return 'finale';
   return 'schedule';
 }

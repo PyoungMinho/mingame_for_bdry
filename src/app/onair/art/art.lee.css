@@ -1,0 +1,73 @@
+/* 이부장의 하루(55세) 그림 전용 움직임. 모든 선택자는 .oap-art 접두. transform·opacity 만.
+ * 회전·흔들림은 부모 g 가 축을 (0,0)으로 옮겨 두고 안쪽 g 를 돌린다(transform-origin: 0 0).
+ * prefers-reduced-motion: reduce 에서는 전부 멈춘다. */
+
+/* 입김 — 입 앞에서 피어나 옆으로 흩어진다 */
+@keyframes oap-art-le-breath {
+  0% { transform: translate(0, 0) scale(0.45); opacity: 0; }
+  25% { opacity: 0.9; }
+  100% { transform: translate(-7px, -6px) scale(1.3); opacity: 0; }
+}
+.oap-art .oap-art-le-breath { transform-origin: 0 0; animation: oap-art-le-breath 3.6s ease-out infinite; }
+
+/* 물줄기 속 빛 조각 — 10px 주기로 흘러내림 */
+@keyframes oap-art-le-flow {
+  from { transform: translateY(0); }
+  to { transform: translateY(10px); }
+}
+.oap-art .oap-art-le-flow { animation: oap-art-le-flow 0.55s linear infinite; }
+
+/* 물방울 — 맺혔다가 떨어짐 */
+@keyframes oap-art-le-drip {
+  0%, 55% { transform: translateY(0); opacity: 0; }
+  62% { opacity: 1; }
+  90% { transform: translateY(9px); opacity: 1; }
+  100% { transform: translateY(11px); opacity: 0; }
+}
+.oap-art .oap-art-le-drip { animation: oap-art-le-drip 3.2s ease-in infinite; }
+
+/* 분무 물안개 — 노즐 앞에서 퍼지며 옅어짐 */
+@keyframes oap-art-le-mist {
+  0% { transform: translate(0, 0) scale(0.4); opacity: 0; }
+  20% { opacity: 0.85; }
+  100% { transform: translate(-10px, 3px) scale(1.25); opacity: 0; }
+}
+.oap-art .oap-art-le-mist { transform-origin: 0 0; animation: oap-art-le-mist 2.8s ease-out infinite; }
+
+/* 물뿌리개 물줄기 — 점선 물방울이 비스듬히 흘러내림 */
+@keyframes oap-art-le-pour {
+  from { transform: translate(0, 0); opacity: 1; }
+  to { transform: translate(-3px, 9px); opacity: 1; }
+}
+.oap-art .oap-art-le-pour { animation: oap-art-le-pour 0.6s linear infinite; }
+
+/* 형광등 — 가끔 짧게 떨림 */
+@keyframes oap-art-le-buzz {
+  0%, 100% { opacity: 1; }
+  46% { opacity: 1; }
+  47% { opacity: 0.55; }
+  48% { opacity: 0.95; }
+  49% { opacity: 0.7; }
+  51% { opacity: 1; }
+}
+.oap-art .oap-art-le-buzz { animation: oap-art-le-buzz 6.5s linear infinite; }
+
+/* 창밖 건물 불빛 하나 — 켜졌다 꺼졌다 아주 느리게 */
+@keyframes oap-art-le-window {
+  0%, 40% { opacity: 0; }
+  50%, 90% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.oap-art .oap-art-le-window { animation: oap-art-le-window 11s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .oap-art .oap-art-le-breath,
+  .oap-art .oap-art-le-flow,
+  .oap-art .oap-art-le-drip,
+  .oap-art .oap-art-le-mist,
+  .oap-art .oap-art-le-pour,
+  .oap-art .oap-art-le-buzz,
+  .oap-art .oap-art-le-window {
+    animation: none !important;
+  }
+}

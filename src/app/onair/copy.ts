@@ -19,9 +19,10 @@ export const COPY = {
     startOver: '새로 시작',
     startOverSheet: '지금까지 만든 편이 사라져요',
     startOverConfirm: '새로 시작',
-    /** 저장 요약. 예) "화요일 · 1편 방송함" */
-    saveSummary: (weekday: string, n: number) => `${weekday} · ${n}편 방송함`,
-    saveComplete: '세 편 모두 방송함',
+    /** 저장 요약. 예) "1주차 수요일 · 1편 방송함" */
+    saveSummary: (dayLabel: string, n: number) => `${dayLabel} · ${n}편 방송함`,
+    saveReview: (week: number, n: number) => `${week}주차 시청률 회의 · ${n}편 방송함`,
+    saveComplete: '여섯 편 모두 방송함',
     corrupt: '이어 하던 방송을 읽지 못했어요. 새로 시작해요.',
     /** 낭독기용 그림 설명 */
     artLabel: '아침의 방송국 건물',
@@ -33,6 +34,8 @@ export const COPY = {
     toIdcard: '화면을 눌러 사원증 받기',
     toSchedule: '화면을 눌러 편성표 보기',
     toEdit: '화면을 눌러 편집 시작',
+    toOrder: '화면을 눌러 주문 확인',
+    orderTitle: '이번 편 주문',
     back: '편성표로 돌아가기',
     cut: (n: number, total: number) => `컷 ${n} / ${total}`,
   },
@@ -53,7 +56,7 @@ export const COPY = {
     issue: '사원증 받기',
     issuedTitle: '사원증이 나왔어요',
     cardCompany: '오늘도 방송국',
-    cardRole: '편집 PD',
+    cardRole: '수습 PD',
     cardDept: '편집실 3번 방',
     cardIssued: '발급',
     go: '편집실로',
@@ -61,13 +64,25 @@ export const COPY = {
 
   schedule: {
     title: '편성표',
-    lead: (weekday: string) => `${weekday} 아침. 오늘 편집할 원본을 고르세요.`,
-    progress: (n: number) => `이번 주 · 3편 중 ${n}편 방송`,
+    lead: (dayLabel: string) => `${dayLabel} 아침. 오늘 편집할 원본을 고르세요.`,
+    /** 이번 주 목표 줄 */
+    target: (target: string) => `이번 주 목표 평균 ${target}%`,
+    now: (avg: string, n: number) => `지금 ${avg}% · ${n}/3편`,
+    notYet: '아직 방송 전',
     open: '편집하기',
     locked: '첫 편을 마치면 열려요',
     done: '방송 완료',
     chiefName: '국장',
     storageNotice: '이 브라우저에서는 나갔다 오면 처음부터 시작해요.',
+    /** 4판: 편집 장비 */
+    gear: '장비',
+    gearBasic: '컷 고르기',
+    gearOrder: '순서 편집',
+    gearCaption: '자막기',
+    gearLockedAt: (n: number) => `${n}편째부터`,
+    techName: '기술팀',
+    toolNoticeOrder: '순서 편집기 들어왔습니다. 이제 컷 순서를 바꿀 수 있어요.',
+    toolNoticeCaption: '자막기 들어왔습니다. 낚시 자막, 쓰는 건 PD님 책임입니다.',
     noticeClose: '닫기',
   },
 
@@ -100,6 +115,56 @@ export const COPY = {
     srChief: (slot: number, title: string) => `국장 지시로 ${slot}번 칸에 ${title}이(가) 들어갔습니다.`,
   },
 
+  /** 직함 */
+  rank: {
+    trainee: '수습 PD',
+    pd: 'PD',
+    main: '메인 PD',
+    archive: '자료실 PD',
+  },
+
+  order: {
+    label: '주문',
+    met: '지킴',
+    broken: '어김',
+    missed: '못 넣음',
+    /** 낭독기용 */
+    sr: (from: string, text: string) => `${from}의 주문: ${text}`,
+  },
+
+  /** 4판: 편집 책상 */
+  desk: {
+    bin: '원본',
+    timeline: '방송 순서',
+    hint: '장면을 눌러 보고, 세 장을 올리세요.',
+    place: '올리기',
+    remove: '빼기',
+    replace: '바꿔 넣기',
+    replaceAsk: '어느 칸과 바꿀까요?',
+    replaceCancel: '취소',
+    emptySlot: '빈 칸',
+    slotName: (n: number) => `${n}번 칸`,
+    onSlot: (n: number) => `${n}번 칸에 올라감`,
+    air: '방송 내보내기',
+    airNeed: (n: number) => `${n}장 더 올리면 방송할 수 있어요`,
+    airing: '편집 끝. 방송 나갑니다.',
+    orderLocked: '순서는 시간순으로 나가요',
+    swap: (a: number, b: number) => `${a}번과 ${b}번 순서 바꾸기`,
+    chiefTag: '국장',
+    chiefFrom: '국장',
+    chiefBonus: '+3',
+    captionLabel: '자막',
+    captionPlain: '담백',
+    captionBait: '낚시',
+    risk: (pct: number) => `논란 위험 ${pct}%`,
+    newToolOrder: '새 장비: 순서 편집. 뒤로 갈수록 세지면 오르고, 약해지면 내려가요.',
+    newToolCaption: '새 장비: 자막기. 낚시 자막은 시청률을 올리지만 논란이 터질 수 있어요.',
+    newToolClose: '알겠어요',
+    backAsk: '이 편의 편집이 처음으로 돌아가요',
+    backStay: '계속 편집',
+    backLeave: '나가기',
+  },
+
   air: {
     onair: 'ON AIR',
     rating: '시청률',
@@ -112,6 +177,38 @@ export const COPY = {
     aired: '오늘 방송된 장면',
     chiefName: '국장',
     leave: '퇴근하기',
+    orderLabel: '주문',
+    flowLabel: '흐름',
+    captionLabel: '자막',
+    retryMark: '재편집본',
+    /** 결과 줄 글. v = "6.0" 같은 숫자 글(부호 없이) */
+    flowUp: (v: string) => `+${v} 점점 세게`,
+    flowDown: (v: string) => `-${v} 김 빠짐`,
+    baitSafe: (n: number) => `낚시 ${n}개 무사 통과`,
+    baitScandal: (v: string) => `-${v} 과장 자막 논란`,
+    reactionMeta: '문자 · 방금',
+  },
+
+  review: {
+    title: (week: number) => `${week}주차 시청률 회의`,
+    target: (t: string) => `목표 ${t}%`,
+    avg: '이번 주 평균',
+    pass: '목표 달성',
+    fail: '목표 미달',
+    /** 발령장·경위서 */
+    paperPass: '발령',
+    paperFail: '경위서',
+    rankChange: (before: string, after: string) => `${before} → ${after}`,
+    rankSame: (rank: string) => `${rank} (그대로)`,
+    failBody: '본인은 이번 주 시청자가 채널을 돌리는 것을 막지 못하였습니다.',
+    next: (t: string) => `다음 주 목표 평균 ${t}%`,
+    toNextWeek: '다음 주로',
+    retry: (tape: string) => `${tape} 재편집`,
+    retryNote: '재편집은 한 주에 한 번이에요',
+    skip: '경위서 쓰고 넘어가기',
+    retriedMark: '재편집',
+    leave: '퇴근하기',
+    chiefName: '국장',
   },
 
   screening: {

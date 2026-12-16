@@ -1,0 +1,71 @@
+/* 정과장의 하루(43세, 맞벌이 부모) 그림 전용 움직임. 모든 선택자는 .oap-art 접두. transform·opacity 만.
+ * 회전·크기 변화는 부모 g 가 축을 (0,0)으로 옮겨 두고 안쪽 g 를 바꾼다(transform-origin: 0 0).
+ * prefers-reduced-motion: reduce 에서는 전부 멈춘다. */
+
+/* 이불이 숨 쉬듯 — 아래 끝을 축으로 아주 조금 부풂 */
+@keyframes oap-art-jg-breath {
+  0%, 100% { transform: scaleY(1); }
+  45% { transform: scaleY(1.035); }
+}
+.oap-art .oap-art-jg-breath { transform-origin: 0 0; animation: oap-art-jg-breath 4.4s ease-in-out infinite; }
+
+/* 시계 초침 — 1초에 한 칸 */
+@keyframes oap-art-jg-tick {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.oap-art .oap-art-jg-tick { transform-origin: 0 0; animation: oap-art-jg-tick 60s steps(60, end) infinite; }
+
+/* 버스 깜빡이 */
+@keyframes oap-art-jg-blinker {
+  0%, 45% { opacity: 1; }
+  50%, 100% { opacity: 0.15; }
+}
+.oap-art .oap-art-jg-blinker { animation: oap-art-jg-blinker 1.2s steps(1, end) infinite; }
+
+/* 떨어지는 은행잎 — 흔들리며 왼쪽 아래로 */
+@keyframes oap-art-jg-fall {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 0; }
+  10% { opacity: 1; }
+  35% { transform: translate(6px, 22px) rotate(70deg); }
+  65% { transform: translate(-4px, 44px) rotate(150deg); }
+  90% { opacity: 1; }
+  100% { transform: translate(2px, 66px) rotate(230deg); opacity: 0; }
+}
+.oap-art .oap-art-jg-fall { transform-origin: 0 0; animation: oap-art-jg-fall 9s linear infinite; }
+.oap-art .oap-art-jg-fall.oap-art-jg-slow { animation-duration: 12s; }
+
+/* 수돗물 줄기 — 물줄기 안의 밝은 결이 아래로 흐름 */
+@keyframes oap-art-jg-pour {
+  0% { transform: translateY(-6px); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(10px); opacity: 0; }
+}
+.oap-art .oap-art-jg-pour { animation: oap-art-jg-pour 0.9s linear infinite; }
+
+/* 설거지 거품 — 제자리에서 부풀었다 꺼짐 */
+@keyframes oap-art-jg-bubble {
+  0%, 100% { transform: scale(0.85); opacity: 0.7; }
+  50% { transform: scale(1.12); opacity: 1; }
+}
+.oap-art .oap-art-jg-bubble { transform-origin: 0 0; animation: oap-art-jg-bubble 2.6s ease-in-out infinite; }
+
+/* 창밖 불빛 하나가 꺼졌다 켜짐 */
+@keyframes oap-art-jg-winoff {
+  0%, 62% { opacity: 1; }
+  64%, 88% { opacity: 0.08; }
+  90%, 100% { opacity: 1; }
+}
+.oap-art .oap-art-jg-winoff { animation: oap-art-jg-winoff 11s steps(1, end) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .oap-art .oap-art-jg-breath,
+  .oap-art .oap-art-jg-tick,
+  .oap-art .oap-art-jg-blinker,
+  .oap-art .oap-art-jg-fall,
+  .oap-art .oap-art-jg-pour,
+  .oap-art .oap-art-jg-bubble,
+  .oap-art .oap-art-jg-winoff {
+    animation: none !important;
+  }
+}

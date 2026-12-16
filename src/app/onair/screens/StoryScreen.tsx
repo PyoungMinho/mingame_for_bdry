@@ -10,11 +10,13 @@ import type { StoryScreenProps } from './types';
 /** finale: 마지막 줄 뒤 탭하면 화면이 이 시간 동안 꺼진 뒤 onDone(ms) */
 const DARKEN_MS = 2200;
 
-export function StoryScreen({ variant, cuts, lastHint, onBack, onDone, soundOn, onToggleSound, reducedMotion }: StoryScreenProps) {
+export function StoryScreen({ variant, cuts, lastHint, order, onBack, onDone, soundOn, onToggleSound, reducedMotion }: StoryScreenProps) {
   const finale = variant === 'finale';
   const [cut, setCut] = useState(0);
   const [shown, setShown] = useState(0);
   const [dark, setDark] = useState(false);
+  const [orderShown, setOrderShown] = useState(false);
+  const hasOrder = variant === 'tape' && Boolean(order);
   const prevCut = usePrevWhileFading(cut, finale ? 800 : 400);
   const c = cuts[Math.min(cut, cuts.length - 1)];
 
@@ -61,8 +63,9 @@ export function StoryScreen({ variant, cuts, lastHint, onBack, onDone, soundOn, 
     if (!c || dark || doneRef.current || shown === 0) return;
     if (shown < c.lines.length) setShown(shown + 1);
     else if (cut < cuts.length - 1) setCut(cut + 1);
+    else if (hasOrder && !orderShown) setOrderShown(true);
     else finish();
-  }, [c, dark, shown, cut, cuts.length, finish]);
+  }, [c, dark, shown, cut, cuts.length, finish, hasOrder, orderShown]);
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -82,7 +85,7 @@ export function StoryScreen({ variant, cuts, lastHint, onBack, onDone, soundOn, 
   const total = cuts.length;
   const atEnd = shown >= c.lines.length && shown > 0;
   const isLastCut = cut >= total - 1;
-  const hint = finale ? '' : isLastCut ? lastHint : COPY.story.next;
+  const hint = finale ? '' : isLastCut ? (hasOrder && !orderShown ? COPY.story.toOrder : lastHint) : COPY.story.next;
   const prev = prevCut !== null ? cuts[prevCut] : undefined;
 
   return (
@@ -138,6 +141,13 @@ export function StoryScreen({ variant, cuts, lastHint, onBack, onDone, soundOn, 
           <SceneArt id={c.art} text={c.artText} label={c.artText} className="oap-fill" />
         </div>
         <div className="oap-vignette" />
+        {hasOrder && order && orderShown && (
+          <div className="oap-order-note" role="status">
+            <span className="oap-order-note-title">{COPY.story.orderTitle}</span>
+            <b className="oap-order-note-from">{order.from}</b>
+            <p className="oap-order-note-text">{order.text}</p>
+          </div>
+        )}
       </div>
       <div className="oap-intro-text" aria-live="polite">
         {c.speaker && <span className="oap-tag">{c.speaker}</span>}
