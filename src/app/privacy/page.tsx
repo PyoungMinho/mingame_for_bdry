@@ -63,12 +63,12 @@ export default function PrivacyPage() {
       {/* 상단 바 — 홈으로 */}
       <header className="border-b border-slate-200/80 bg-[#FAFAF7]/85 backdrop-blur-md">
         <nav className="mx-auto flex h-16 max-w-3xl items-center justify-between px-5">
-          <Link href="/" className="flex cursor-pointer items-center gap-2">
+          <Link href="/factory" className="flex cursor-pointer items-center gap-2">
             <span className="font-serif text-2xl leading-none text-indigo-600">∑</span>
             <span className="text-lg font-bold tracking-tight text-slate-900">{SERVICE_NAME}</span>
           </Link>
           <Link
-            href="/"
+            href="/factory"
             className="inline-flex h-9 items-center rounded-lg px-3 text-sm font-medium text-slate-600 transition-colors duration-200 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
           >
             홈으로
@@ -283,7 +283,7 @@ export default function PrivacyPage() {
         {/* 하단 — 홈으로 돌아가기 */}
         <div className="mt-14 border-t border-slate-200 pt-8 text-center">
           <Link
-            href="/"
+            href="/factory"
             className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-6 text-sm font-semibold text-slate-700 transition-colors duration-200 hover:border-slate-400 hover:bg-slate-50 cursor-pointer"
           >
             <span className="font-serif text-base leading-none text-indigo-600">∑</span>

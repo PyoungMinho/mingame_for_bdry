@@ -31,7 +31,7 @@ export function ContentPage({
     <div className="graph-paper min-h-screen font-sans text-slate-800">
       <header className="border-b border-slate-200/80 bg-[#FAFAF7]/85 backdrop-blur-md">
         <nav className="mx-auto flex h-16 max-w-3xl items-center justify-between px-5">
-          <Link href="/" className="flex cursor-pointer items-center gap-2">
+          <Link href="/factory" className="flex cursor-pointer items-center gap-2">
             <span className="font-serif text-2xl leading-none text-indigo-600">∑</span>
             <span className="text-lg font-bold tracking-tight text-slate-900">문제팩토리</span>
           </Link>
@@ -56,7 +56,7 @@ export function ContentPage({
 
       <footer className="border-t border-slate-200 px-5 py-10">
         <div className="mx-auto flex max-w-3xl flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <Link href="/" className="flex cursor-pointer items-center gap-2">
+          <Link href="/factory" className="flex cursor-pointer items-center gap-2">
             <span className="font-serif text-xl leading-none text-indigo-600">∑</span>
             <span className="font-bold text-slate-900">문제팩토리</span>
           </Link>
