@@ -1,0 +1,75 @@
+/* /onair/slot — "편성·섭외" 뼈대(글자만, 시제품). 공통 모양은 ../long/long.css 를 같이 쓴다. 선택자는 모두 .oap- 로 시작한다. */
+.oap-slot-num { flex: none; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.oap-slot-num.is-empty { color: var(--sub); }
+.oap-slot-time { font-size: 16px; font-weight: 800; }
+.oap-slot-row.is-prime { border-color: var(--yellow); }
+.oap-slot-row.is-dawn { background: #0e1320; }
+
+.oap-slot-pick {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid #3a4560;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.oap-slot-pick.is-empty { border-style: dashed; color: var(--sub); font-weight: 600; }
+.oap-slot-pick.is-open { border-color: var(--ink); }
+.oap-slot-pick--star { min-height: 44px; font-size: 14px; font-weight: 600; color: var(--sub); }
+.oap-slot-pick--star.is-set { color: var(--ink); }
+.oap-slot-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.oap-slot-menu { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; background: #0e1320; }
+.oap-slot-opt {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--face);
+  color: var(--ink);
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+.oap-slot-opt.is-on { border-color: var(--ink); }
+.oap-slot-opt-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-weight: 700; }
+.oap-slot-opt-top span:last-child { flex: none; font-variant-numeric: tabular-nums; }
+
+/* 섭외 시장 */
+.oap-slot-star {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--face);
+  color: var(--ink);
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+.oap-slot-star.is-on { border-color: var(--yellow); box-shadow: inset 0 0 0 1px var(--yellow); }
+.oap-slot-star:disabled { opacity: 0.45; cursor: default; }
+.oap-slot-star-name { font-size: 17px; font-weight: 800; }
+
+/* 결과 줄 */
+.oap-slot-air { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.oap-slot-air li { display: flex; flex-direction: column; gap: 2px; }
+.oap-slot-air-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.oap-slot-air-top b { font-weight: 700; }
+.oap-slot-air-top span:last-child { flex: none; font-weight: 800; font-variant-numeric: tabular-nums; }
