@@ -1,0 +1,146 @@
+/* /onair/long — "긴 판" 뼈대(글자만, 시제품). 선택자는 모두 .oap- 로 시작한다. 색은 .oap-root 의 변수를 쓴다. */
+.oap-long-col {
+  width: 100%;
+  max-width: 430px;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.oap-long-col p { margin: 0; }
+.oap-long-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.oap-long-tag {
+  flex: none;
+  padding: 3px 9px;
+  border: 1px solid #3a4560;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sub);
+  white-space: nowrap;
+}
+.oap-long-tag--red { border-color: var(--red); color: #ff8f86; }
+.oap-long-tag--yellow { border-color: var(--yellow); color: var(--yellow); }
+.oap-long-h1 { margin: 0; font-size: 24px; line-height: 1.25; font-weight: 800; letter-spacing: -0.02em; }
+.oap-long-h2 { margin: 0; font-size: 18px; line-height: 1.3; font-weight: 800; }
+.oap-long-sub { color: var(--sub); font-size: 14px; }
+.oap-long-quote { color: var(--ink); font-size: 16px; }
+.oap-long-small { color: var(--sub); font-size: 13px; }
+.oap-long-gap { height: 4px; flex: none; }
+
+.oap-long-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--face);
+}
+.oap-long-card--ask { border-color: var(--red); }
+.oap-long-card--dark { background: #05070d; border-color: #1a2030; }
+.oap-long-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.oap-long-label { font-size: 12px; font-weight: 700; color: var(--sub); letter-spacing: 0.02em; }
+
+/* 숫자 네 칸 */
+.oap-long-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.oap-long-stat { padding: 10px 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--face); text-align: center; }
+.oap-long-stat b { display: block; font-size: 18px; line-height: 1.2; font-weight: 800; font-variant-numeric: tabular-nums; }
+.oap-long-stat span { font-size: 12px; color: var(--sub); }
+.oap-long-stat.is-bad b { color: #ff8f86; }
+.oap-long-stat.is-good b { color: var(--yellow); }
+
+/* 신뢰·세기 점 */
+.oap-long-pips { display: inline-flex; gap: 4px; vertical-align: middle; }
+.oap-long-pip { width: 9px; height: 9px; border-radius: 50%; background: #2a3349; }
+.oap-long-pip.is-on { background: var(--ink); }
+.oap-long-pips--power .oap-long-pip { width: 7px; height: 7px; border-radius: 2px; }
+.oap-long-pips--power .oap-long-pip.is-on { background: var(--yellow); }
+
+/* 버튼 */
+.oap-long-btn {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 1px solid #3a4560;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.oap-long-btn:active { transform: scale(0.98); }
+.oap-long-btn--primary { border-color: transparent; background: var(--ink); color: var(--bg); }
+.oap-long-btn--sm { width: auto; flex: none; min-height: 52px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
+.oap-long-btn:disabled { border-color: transparent; background: #232b3d; color: #6f7a90; cursor: default; }
+.oap-long-btn.is-on { border-color: var(--yellow); color: var(--yellow); }
+.oap-long-back { align-self: flex-start; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--sub); font-size: 14px; cursor: pointer; }
+
+/* 장면 목록 */
+.oap-long-clips { display: flex; flex-direction: column; gap: 8px; }
+.oap-long-clip {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--face);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.oap-long-clip.is-on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.oap-long-clip-title { font-size: 16px; font-weight: 700; }
+.oap-long-clip-line { font-size: 14px; color: var(--sub); }
+.oap-long-clip-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+
+/* 아래 붙는 방송 줄 */
+.oap-long-dock {
+  position: sticky;
+  bottom: calc(-28px - env(safe-area-inset-bottom));
+  margin: 0 -16px calc(-28px - env(safe-area-inset-bottom));
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.oap-long-dock-row { display: flex; gap: 8px; }
+
+/* 결과 */
+.oap-long-big { font-size: 56px; line-height: 1; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.oap-long-big small { font-size: 22px; font-weight: 700; margin-left: 2px; }
+.oap-long-msg { padding: 10px 12px; border-radius: 12px; background: #1b2336; }
+.oap-long-msg b { display: block; font-size: 12px; color: var(--sub); font-weight: 700; }
+.oap-long-up { color: var(--yellow); }
+.oap-long-down { color: #ff8f86; }
+.oap-long-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.oap-long-list li { display: flex; justify-content: space-between; gap: 10px; }
+.oap-long-notes { margin: 0; padding: 0 0 0 18px; list-style: disc; display: flex; flex-direction: column; gap: 4px; color: var(--sub); font-size: 14px; }
+.oap-long-notes b { color: var(--ink); font-weight: 700; }
+
+/* 미방송분 */
+.oap-long-reel { display: flex; flex-direction: column; gap: 14px; }
+.oap-long-reel-item { opacity: 0; animation: oap-long-in 0.9s ease forwards; }
+.oap-long-reel-item b { display: block; font-size: 16px; font-weight: 700; color: #dfe4ee; }
+.oap-long-reel-item span { font-size: 14px; color: #8d97ab; }
+.oap-long-reel-who { font-size: 12px; font-weight: 700; color: #6f7a90; letter-spacing: 0.02em; }
+.oap-long-last { opacity: 0; animation: oap-long-in 1.2s ease forwards; font-size: 17px; font-weight: 700; color: var(--ink); }
+@keyframes oap-long-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oap-long-reel-item, .oap-long-last { animation: none; opacity: 1; }
+  .oap-long-btn:active { transform: none; }
+}
