@@ -1,0 +1,74 @@
+/* /onair/cast — "섭외·현장·편집" 뼈대(글자만, 시제품). 공통 모양은 ../long/long.css 를 같이 쓴다. 선택자는 모두 .oap- 로 시작한다. */
+.oap-cast-num { flex: none; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.oap-cast-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.oap-cast-tags .oap-long-tag { white-space: normal; text-align: left; }
+.oap-cast-trust { display: inline-flex; align-items: center; gap: 8px; }
+
+/* 섭외 카드 */
+.oap-cast-star {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--face);
+}
+.oap-cast-star.is-on { border-color: var(--yellow); box-shadow: inset 0 0 0 1px var(--yellow); }
+.oap-cast-star.is-out { background: transparent; }
+.oap-cast-star-main {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+.oap-cast-star-main:disabled { cursor: default; }
+.oap-cast-star-main:disabled > :not(.oap-cast-reason):not(.oap-cast-tags) { opacity: 0.5; }
+.oap-cast-star-name { font-size: 17px; font-weight: 800; }
+.oap-cast-reason { font-size: 14px; }
+.oap-cast-sorry { min-height: 44px; font-size: 14px; }
+
+/* 섭외 수첩 · 오늘 온 사람 */
+.oap-cast-book { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.oap-cast-book li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+/* 현장 선택지 */
+.oap-cast-choice {
+  width: 100%;
+  min-height: 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid #3a4560;
+  border-radius: 12px;
+  background: var(--face);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.oap-cast-choice:active { transform: scale(0.99); }
+.oap-cast-choice:disabled { border-color: var(--line); background: transparent; cursor: default; }
+.oap-cast-choice:disabled .oap-long-clip-title,
+.oap-cast-choice:disabled .oap-long-label { opacity: 0.45; }
+
+/* 편집실: 당사자의 한마디 */
+.oap-cast-plea { padding-left: 10px; border-left: 2px solid var(--red); font-size: 14px; color: #ffb3ac; }
+
+/* 방송 결과 */
+.oap-cast-air { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.oap-cast-air li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-weight: 700; }
+.oap-cast-air li span:last-child { flex: none; font-weight: 800; font-variant-numeric: tabular-nums; }
+.oap-cast-air .oap-long-small { font-weight: 600; }
+.oap-long-msg .oap-cast-msg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .oap-cast-choice:active { transform: none; }
+}
