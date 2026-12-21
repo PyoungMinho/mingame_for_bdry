@@ -191,6 +191,17 @@ describe('COPY-05 결과 문서 길이(최장 닉네임 8자 치환 후 120자 �
 });
 
 describe('DIS-02 숨기기 시트 seed 고정(같은 탭)', () => {
+  // 숨기기 시트에는 "마지막 저장 HH:MM"과 오늘 날짜가 찍힌다. 진짜 시계로 두면 세 번 그리는 사이에 분(또는 날짜)이
+  // 넘어갈 때 글자가 달라져 이 검사가 가끔 깨진다(2026-12-17 배포 게이트에서 19:03 → 19:04로 실제 발생).
+  // 여기서 보려는 건 seed 고정이지 시계가 아니므로 Date만 한낮의 한 시각에 세워 둔다(타이머는 그대로).
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 9, 14, 30, 30));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('숨김 → 복귀 → 숨김, 다시 마운트(새로고침 대역)해도 숫자가 같다', () => {
     const grab = () => {
       const r = render(<GameScreen controller={createStaticController(mockPlayingView(0, Date.now()))} store={new ViewStore('game')} mode="practice" roomCode={null} initialIndustry={0} onHome={() => undefined} />);
