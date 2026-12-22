@@ -8,7 +8,7 @@ import { loadEditorial } from '../../lib/editorial';
 import DongneHeader from '../../lib/Header';
 
 interface PageParams {
-  params: { gameNo: string };
+  params: Promise<{ gameNo: string }>;
 }
 
 // "오늘" 경계가 요청 시각에 의존 — 정적 생성분 밖(예: 어제 막 지난 회차)도 5분 이내로
@@ -27,7 +27,8 @@ export function generateStaticParams() {
   return Array.from({ length: last }, (_, i) => ({ gameNo: String(i + 1) }));
 }
 
-export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
+export async function generateMetadata(props: PageParams): Promise<Metadata> {
+  const params = await props.params;
   const gameNo = Number(params.gameNo);
   if (!Number.isInteger(gameNo) || gameNo < 1) return {};
 
@@ -57,7 +58,8 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
  * sitemap.ts는 v1에서 미배선)이면 일반 404 대신 §5-8의 친화적 차단 화면을 200으로 보여준다.
  * 잘못된 형식/음수 gameNo는 진짜 존재하지 않는 라우트이므로 notFound()로 표준 404 처리한다.
  */
-export default async function DongneArchiveDetailPage({ params }: PageParams) {
+export default async function DongneArchiveDetailPage(props: PageParams) {
+  const params = await props.params;
   const gameNo = Number(params.gameNo);
 
   if (!Number.isInteger(gameNo) || gameNo < 1) {

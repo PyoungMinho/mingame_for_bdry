@@ -35,7 +35,7 @@ export interface ScreenCtx {
   readonly flash: (text: string, ms?: number) => void;
   /** 칸 메모(창당 1개) */
   readonly memo: (pane: 'mine' | 'opp', addr: string, kind: MemoKind, head: string, body: string) => void;
-  readonly nameRef: RefObject<HTMLInputElement>;
+  readonly nameRef: RefObject<HTMLInputElement | null>;
   /** {상대} 이름(앞 4자) */
   readonly oppName: string;
 }

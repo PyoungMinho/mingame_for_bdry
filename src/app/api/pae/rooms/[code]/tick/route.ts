@@ -13,12 +13,12 @@ import type { Tile } from "@/lib/pae/tiles";
 const AWAY_MS = 20000; // 자리비움 "표시"(배지) 기준. 게임 진행은 아래 턴 타임아웃이 담당.
 const TURN_MS = 10000; // 현재 턴이 이 시간 넘으면 자동 진행(응수=패스, 리드=최소패)
 
-export async function POST(req: NextRequest, ctx: { params: { code: string } }) {
+export async function POST(req: NextRequest, ctx: { params: Promise<{ code: string }> }) {
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: "Supabase 미설정" }, { status: 500 });
   const uid = await uidFromReq(req);
   if (!uid) return NextResponse.json({ error: "인증 필요" }, { status: 401 });
-  const code = ctx.params.code.toUpperCase();
+  const code = (await ctx.params).code.toUpperCase();
 
   // 1) heartbeat — 나 살아있음
   await admin.from("room_players").update({ last_seen: new Date().toISOString() }).eq("room_code", code).eq("uid", uid);

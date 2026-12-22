@@ -17,7 +17,7 @@ const req = (url: string, key: string | null, body: unknown, extra: Record<strin
     headers: { 'content-type': 'application/json', ...(key ? { 'x-mc-key': key } : {}), ...extra },
     body: JSON.stringify(body),
   });
-const ctx = (code: string) => ({ params: { code } });
+const ctx = (code: string) => ({ params: Promise.resolve({ code }) });
 
 describe('라우트 6개 (MemoryStore, 실제 핸들러)', () => {
   beforeEach(() => {

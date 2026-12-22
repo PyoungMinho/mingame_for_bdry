@@ -10,7 +10,7 @@ const config = configData as OaConfig;
 const types = (typesData as TypesData).types;
 
 interface PageParams {
-  params: { typeSlug: string };
+  params: Promise<{ typeSlug: string }>;
 }
 
 /** 8유형 전량 정적 생성 (design-final D5, §7-1 체크리스트). */
@@ -19,7 +19,8 @@ export function generateStaticParams() {
 }
 
 /** 유형별 OG/twitter 메타 (design-final §7-2) — og/[typeSlug] route handler가 실제 이미지를 생성. */
-export function generateMetadata({ params }: PageParams): Metadata {
+export async function generateMetadata(props: PageParams): Promise<Metadata> {
+  const params = await props.params;
   const type = findTypeBySlug(params.typeSlug, types);
   if (!type) return {};
 
@@ -46,7 +47,8 @@ export function generateMetadata({ params }: PageParams): Metadata {
   };
 }
 
-export default function OfficeArchetypeResultPage({ params }: PageParams) {
+export default async function OfficeArchetypeResultPage(props: PageParams) {
+  const params = await props.params;
   const type = findTypeBySlug(params.typeSlug, types);
   if (!type) notFound();
 

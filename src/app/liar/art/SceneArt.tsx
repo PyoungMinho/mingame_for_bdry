@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
 import type { ArtId } from '@/lib/liar/types';
 
 const Svg = ({ children }: { children: ReactNode }) => (

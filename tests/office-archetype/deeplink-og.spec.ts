@@ -34,7 +34,7 @@ describe("OA-LINK 딥링크 라우팅 계약 (result/[typeSlug])", () => {
   it("OA-LINK-04: 유형별 OG 메타 정확(title/og.images 1200x1200/twitter summary_large_image)", async () => {
     const mod = await import("../../src/app/office-archetype/result/[typeSlug]/page");
     for (const t of types) {
-      const meta = mod.generateMetadata({ params: { typeSlug: t.id } });
+      const meta = await mod.generateMetadata({ params: Promise.resolve({ typeSlug: t.id }) });
       // title.absolute에 유형명·alias 포함
       const title = (meta.title as { absolute: string }).absolute;
       expect(title).toContain(t.name);
@@ -50,13 +50,13 @@ describe("OA-LINK 딥링크 라우팅 계약 (result/[typeSlug])", () => {
 
   it("OA-LINK-04b: 잘못된 슬러그 메타는 빈 객체 반환(폴백)", async () => {
     const mod = await import("../../src/app/office-archetype/result/[typeSlug]/page");
-    expect(mod.generateMetadata({ params: { typeSlug: "no-such-type" } })).toEqual({});
+    expect(await mod.generateMetadata({ params: Promise.resolve({ typeSlug: "no-such-type" }) })).toEqual({});
   });
 
   it("OA-LINK-02: 잘못된 슬러그 페이지는 notFound() 호출(404)", async () => {
     notFoundMock.mockClear();
     const mod = await import("../../src/app/office-archetype/result/[typeSlug]/page");
-    expect(() => mod.default({ params: { typeSlug: "ghost-slug" } })).toThrow(
+    await expect(mod.default({ params: Promise.resolve({ typeSlug: "ghost-slug" }) })).rejects.toThrow(
       "__NEXT_NOT_FOUND__",
     );
     expect(notFoundMock).toHaveBeenCalledTimes(1);
@@ -65,7 +65,7 @@ describe("OA-LINK 딥링크 라우팅 계약 (result/[typeSlug])", () => {
   it("OA-LINK-02b: 유효한 슬러그는 notFound를 호출하지 않고 ResultView를 렌더한다", async () => {
     notFoundMock.mockClear();
     const mod = await import("../../src/app/office-archetype/result/[typeSlug]/page");
-    expect(() => mod.default({ params: { typeSlug: types[0].id } })).not.toThrow();
+    await expect(mod.default({ params: Promise.resolve({ typeSlug: types[0].id }) })).resolves.toBeDefined();
     expect(notFoundMock).not.toHaveBeenCalled();
   });
 });
@@ -74,7 +74,7 @@ describe("OA-OG 공유 카드 라우트 (og/[typeSlug]/route)", () => {
   it("OA-OG-04: 잘못된 슬러그는 404 Response('Not found')", async () => {
     const mod = await import("../../src/app/office-archetype/og/[typeSlug]/route");
     const req = new Request("https://x.test/og/ghost");
-    const res = mod.GET(req as never, { params: { typeSlug: "ghost" } });
+    const res = await mod.GET(req as never, { params: Promise.resolve({ typeSlug: "ghost" }) });
     expect(res).toBeInstanceOf(Response);
     expect((res as Response).status).toBe(404);
     expect(await (res as Response).text()).toBe("Not found");
@@ -85,7 +85,7 @@ describe("OA-OG 공유 카드 라우트 (og/[typeSlug]/route)", () => {
     for (const t of types) {
       for (const ratio of ["1x1", "9x16"]) {
         const url = `https://x.test/og/${t.id}?ratio=${ratio}`;
-        const res = mod.GET(new Request(url) as never, { params: { typeSlug: t.id } });
+        const res = await mod.GET(new Request(url) as never, { params: Promise.resolve({ typeSlug: t.id }) });
         expect(res, `${t.id} ratio=${ratio}`).toBeInstanceOf(Response);
         // ImageResponse는 200. Content-Type이 image/*
         expect((res as Response).status).toBe(200);
@@ -98,13 +98,13 @@ describe("OA-OG 공유 카드 라우트 (og/[typeSlug]/route)", () => {
     const mod = await import("../../src/app/office-archetype/og/[typeSlug]/route");
     const id = types[0].id;
     // 파라미터 없음 → 200(기본 1x1)
-    const noParam = mod.GET(new Request(`https://x.test/og/${id}`) as never, {
-      params: { typeSlug: id },
+    const noParam = await mod.GET(new Request(`https://x.test/og/${id}`) as never, {
+      params: Promise.resolve({ typeSlug: id }),
     });
     expect((noParam as Response).status).toBe(200);
     // 이상값 → 200(1x1 폴백). variant= 는 route가 읽지 않음(주석 드리프트, 리포트 대상)
-    const bogus = mod.GET(new Request(`https://x.test/og/${id}?ratio=zzz&variant=story`) as never, {
-      params: { typeSlug: id },
+    const bogus = await mod.GET(new Request(`https://x.test/og/${id}?ratio=zzz&variant=story`) as never, {
+      params: Promise.resolve({ typeSlug: id }),
     });
     expect((bogus as Response).status).toBe(200);
   });

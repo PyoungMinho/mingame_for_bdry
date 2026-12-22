@@ -41,7 +41,7 @@ export function CountUp({
 }) {
   const reduced = useReducedMotion();
   const [val, setVal] = useState(reduced ? to : 0);
-  const raf = useRef<number>();
+  const raf = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     // 모션 비활성 또는 숨겨진 탭(rAF 정지)에선 즉시 최종값 — 숫자가 어중간하게 멈추지 않게

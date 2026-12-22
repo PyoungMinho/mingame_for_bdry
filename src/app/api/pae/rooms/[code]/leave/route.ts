@@ -6,13 +6,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/pae/supabase-admin";
 import { uidFromReq } from "@/lib/pae/auth";
 
-export async function POST(req: NextRequest, ctx: { params: { code: string } }) {
+export async function POST(req: NextRequest, ctx: { params: Promise<{ code: string }> }) {
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: "Supabase 미설정" }, { status: 500 });
   const uid = await uidFromReq(req);
   if (!uid) return NextResponse.json({ error: "인증 필요" }, { status: 401 });
 
-  const code = ctx.params.code.toUpperCase();
+  const code = (await ctx.params).code.toUpperCase();
   const { data: room } = await admin.from("rooms").select("status").eq("code", code).single();
   if (!room) return NextResponse.json({ error: "방을 찾을 수 없습니다" }, { status: 404 });
 

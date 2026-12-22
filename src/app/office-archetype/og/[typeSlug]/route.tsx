@@ -21,7 +21,8 @@ const types = (typesData as TypesData).types;
  * 폰트 자산이 준비되기 전까지는 satori/edge 기본 sans-serif로 폴백 렌더링한다.
  * 자산이 추가되면 이 파일의 `fonts` 옵션만 채우면 된다(레이아웃 변경 불필요).
  */
-export function GET(request: NextRequest, { params }: { params: { typeSlug: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ typeSlug: string }> }) {
+  const params = await props.params;
   const type = findTypeBySlug(params.typeSlug, types);
   if (!type) {
     return new Response("Not found", { status: 404 });

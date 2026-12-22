@@ -7,7 +7,7 @@
  * 씨앗·발급일 만들기(ISSUE 핸들러), 소리, ?host=1 읽기. 방송은 편집 화면의 "방송 내보내기"(onAir)로만 시작한다.
  * reducer(state.ts)와 엔진(@/lib/onair)은 순수하게 둔다. 화면(screens/*)은 props 로 받은 것만 그린다.
  */
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, type JSX } from 'react';
 import {
   CONTENT,
   baitOf,

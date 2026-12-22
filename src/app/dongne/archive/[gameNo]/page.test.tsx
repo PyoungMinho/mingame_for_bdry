@@ -52,7 +52,7 @@ describe('§6 아카이브 차단·형식 가드', () => {
   it('C-12 오늘·미래 회차 → 200 친화 차단 화면(notFound 아님)', async () => {
     vi.setSystemTime(POST_LAUNCH);
     for (const gameNo of [String(TODAY), String(TODAY + 1), '9999']) {
-      const el = await Page({ params: { gameNo } });
+      const el = await Page({ params: Promise.resolve({ gameNo }) });
       const html = renderToStaticMarkup(el);
       expect(html).toContain('아직 공개되지 않은 회차');
       expect(html).toContain('오늘 문제 풀러 가기');
@@ -61,26 +61,26 @@ describe('§6 아카이브 차단·형식 가드', () => {
 
   it('C-12 오늘 회차 차단 화면엔 "진행 중" 안내 포함', async () => {
     vi.setSystemTime(POST_LAUNCH);
-    const html = renderToStaticMarkup(await Page({ params: { gameNo: String(TODAY) } }));
+    const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ gameNo: String(TODAY) }) }));
     expect(html).toContain('오늘 문제는 아직 진행 중이에요');
   });
 
   it('C-13 비정수·음수·0 형식 → notFound() throw (표준 404)', async () => {
     vi.setSystemTime(POST_LAUNCH);
     for (const gameNo of ['abc', '0', '-1', '1.5']) {
-      await expect(Page({ params: { gameNo } })).rejects.toThrow();
+      await expect(Page({ params: Promise.resolve({ gameNo }) })).rejects.toThrow();
     }
   });
 
   it('C-12 generateMetadata: 차단 회차는 noindex robots', async () => {
     vi.setSystemTime(POST_LAUNCH);
-    const meta = await generateMetadata({ params: { gameNo: String(TODAY) } });
+    const meta = await generateMetadata({ params: Promise.resolve({ gameNo: String(TODAY) }) });
     expect(meta.robots).toMatchObject({ index: false });
   });
 
   it('과거 회차 generateMetadata: 지역명 타이틀 + index:true', async () => {
     vi.setSystemTime(POST_LAUNCH);
-    const meta = await generateMetadata({ params: { gameNo: '10' } });
+    const meta = await generateMetadata({ params: Promise.resolve({ gameNo: '10' }) });
     expect(meta.robots).toMatchObject({ index: true });
     expect(JSON.stringify(meta.title)).toMatch(/동네였을까/);
   });
@@ -93,7 +93,7 @@ describe('§6/§8 BUG-1 페이지 레벨 회귀 (editorial 스키마 정합)', (
     const code = getRegionCodeForGame(g);
     expect(editorialCodes.has(code)).toBe(true);
     // 이 호출이 수정 전엔 TypeError(Cannot read properties of undefined 'length')로 throw 했다.
-    const el = await Page({ params: { gameNo: String(g) } });
+    const el = await Page({ params: Promise.resolve({ gameNo: String(g) }) });
     const html = renderToStaticMarkup(el);
     // intro/body 콘텐츠가 실제로 렌더됨(폴백 "준비 중"이 아니라)
     expect(html).not.toContain('자세한 해설은 아직 준비 중');
@@ -108,7 +108,7 @@ describe('§6/§8 BUG-1 페이지 레벨 회귀 (editorial 스키마 정합)', (
       if (!editorialCodes.has(getRegionCodeForGame(g))) { noEdi = g; break; }
     }
     expect(noEdi).toBeGreaterThan(0);
-    const html = renderToStaticMarkup(await Page({ params: { gameNo: String(noEdi) } }));
+    const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ gameNo: String(noEdi) }) }));
     expect(html).toContain('자세한 해설은 아직 준비 중');
   });
 });

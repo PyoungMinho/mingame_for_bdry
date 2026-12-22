@@ -42,10 +42,8 @@ function calcScore(minutes: number[]): number {
   return MOIRA_SCORE_ALPHA * avg + MOIRA_SCORE_BETA * max + MOIRA_SCORE_GAMMA * sd;
 }
 
-export async function GET(
-  _req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function GET(_req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const meetupId = params.id;
   const mode = detectMode();
 

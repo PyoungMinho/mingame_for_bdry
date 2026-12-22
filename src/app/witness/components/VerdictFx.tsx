@@ -54,7 +54,7 @@ function seedOf(names: string[]): number {
 export interface VerdictFxProps {
   plan: FxPlan;
   /** 흔들림을 적용할 화면 요소 */
-  shakeRef?: RefObject<HTMLElement>;
+  shakeRef?: RefObject<HTMLElement | null>;
   /** 판정이 확정되는 순간(제시 컷인이 끝나고 판정 연출이 시작될 때) */
   onImpact?: () => void;
   onDone: () => void;

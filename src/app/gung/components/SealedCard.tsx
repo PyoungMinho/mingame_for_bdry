@@ -150,7 +150,7 @@ function useSealFit(open: boolean) {
 }
 
 /** 꾹(hold) 누른 채 손가락을 위아래로 밀면 내용이 따라 움직인다 — touch-action:none 이라 브라우저 스크롤 대신 직접 */
-function useHoldDrag(open: boolean, mode: SealMode, surfaceRef: RefObject<HTMLDivElement>) {
+function useHoldDrag(open: boolean, mode: SealMode, surfaceRef: RefObject<HTMLDivElement | null>) {
   const lastY = useRef<number | null>(null);
   useLayoutEffect(() => {
     lastY.current = null; // 열릴 때마다 기준점 새로(이전 누름의 손가락 위치를 끌고 오지 않게)

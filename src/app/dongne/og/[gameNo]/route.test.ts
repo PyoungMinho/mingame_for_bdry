@@ -25,7 +25,7 @@ import type { NextRequest } from 'next/server';
 
 const dummyReq = {} as NextRequest;
 function get(gameNo: string) {
-  return GET(dummyReq, { params: { gameNo } });
+  return GET(dummyReq, { params: Promise.resolve({ gameNo }) });
 }
 
 const POST_LAUNCH = new Date('2026-08-15T03:00:00Z');

@@ -5,11 +5,11 @@ import { play, pass } from "@/lib/pae/engine";
 import { loadGame, saveGame, toPublic } from "@/lib/pae/room-state";
 import type { Tile } from "@/lib/pae/tiles";
 
-export async function POST(req: NextRequest, ctx: { params: { code: string } }) {
+export async function POST(req: NextRequest, ctx: { params: Promise<{ code: string }> }) {
   const uid = await uidFromReq(req);
   if (!uid) return NextResponse.json({ error: "인증 필요" }, { status: 401 });
 
-  const code = ctx.params.code.toUpperCase();
+  const code = (await ctx.params).code.toUpperCase();
   const body = (await req.json().catch(() => ({}))) as { action?: "play" | "pass"; tiles?: Tile[] };
 
   const state = await loadGame(code);

@@ -27,7 +27,8 @@ const SITE = 'project-orsrw.vercel.app/dongne';
  * (queue.ts는 지역 "코드"만 알고 있어 이 라우트가 import해도 정답 유출 표면이 없다).
  * 실루엣은 채움 없이 stroke-only 윤곽선 + 거대 "?" 오버레이로만 렌더한다.
  */
-export async function GET(_request: NextRequest, { params }: { params: { gameNo: string } }) {
+export async function GET(_request: NextRequest, props: { params: Promise<{ gameNo: string }> }) {
+  const params = await props.params;
   const gameNo = Number(params.gameNo);
   if (!Number.isInteger(gameNo) || gameNo < 1) {
     return new Response('Not found', { status: 404 });

@@ -6,7 +6,8 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-export function POST(req: NextRequest, { params }: { params: { code: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ code: string }> }) {
+  const params = await props.params;
   return guard('action', async () => {
     const d = await depsOrDown();
     if ('down' in d) return d.down;

@@ -16,7 +16,7 @@ beforeEach(() => {
   vi.resetModules();
 });
 
-const PARAMS = (id: string) => ({ params: { id } });
+const PARAMS = (id: string) => ({ params: Promise.resolve({ id }) });
 
 describe("GET /result — demo 응답 (§2-7)", () => {
   it("RS-01: 200, success, 추천역=을지로3가, lines 배열, places 5개", async () => {

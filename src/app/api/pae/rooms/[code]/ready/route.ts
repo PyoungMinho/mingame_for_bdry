@@ -11,12 +11,12 @@ import type { Tile } from "@/lib/pae/tiles";
 
 const AWAY_MS = 20000;
 
-export async function POST(req: NextRequest, ctx: { params: { code: string } }) {
+export async function POST(req: NextRequest, ctx: { params: Promise<{ code: string }> }) {
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: "Supabase 미설정" }, { status: 500 });
   const uid = await uidFromReq(req);
   if (!uid) return NextResponse.json({ error: "인증 필요" }, { status: 401 });
-  const code = ctx.params.code.toUpperCase();
+  const code = (await ctx.params).code.toUpperCase();
   const { ready } = (await req.json().catch(() => ({}))) as { ready?: boolean };
 
   // 내 ready set + heartbeat
