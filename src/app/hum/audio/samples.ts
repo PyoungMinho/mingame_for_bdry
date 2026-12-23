@@ -1,11 +1,10 @@
 import type { SampledInstrument } from '@/lib/hum/types';
 
 /**
- * 악기 음원: tonejs-instruments (Nicholaus Brosowsky 정리, 샘플 CC-BY 3.0).
- * 시제품이라 파일을 레포에 넣지 않고 실행할 때 받아 온다. 정식으로 낼 때는 직접 호스팅하고 출처를 적는다.
+ * 악기 음원: tonejs-instruments (Nicholaus Brosowsky 정리, CC BY 3.0). 파일은 public/hum/samples 에 있다.
+ * 출처를 화면에 적는 것이 사용 조건이다. 원래 녹음의 출처까지 public/hum/samples/CREDITS.txt 에 적어 두었다.
  */
-export const SAMPLE_CREDIT = 'tonejs-instruments, CC BY 3.0';
-const BASE = 'https://nbrosowsky.github.io/tonejs-instruments/samples';
+export const SAMPLE_BASE = '/hum/samples';
 
 const FILES: Record<SampledInstrument, { dir: string; notes: readonly string[] }> = {
   piano: { dir: 'piano', notes: ['C2', 'Fs2', 'C3', 'F3', 'A3', 'C4', 'E4', 'G4', 'B4', 'D5', 'Fs5', 'A5', 'C6', 'E6'] },
@@ -14,6 +13,8 @@ const FILES: Record<SampledInstrument, { dir: string; notes: readonly string[] }
   guitar: { dir: 'guitar-acoustic', notes: ['E3', 'G3', 'B3', 'D4', 'F4', 'A4', 'C5', 'D5'] },
   contrabass: { dir: 'contrabass', notes: ['Fs1', 'G1', 'As1', 'C2', 'D2', 'E2', 'Fs2', 'Gs2', 'A2'] },
 };
+
+export const SAMPLE_PATHS: readonly string[] = Object.values(FILES).flatMap(({ dir, notes }) => notes.map((n) => `${dir}/${n}.mp3`));
 
 /** 재 보니 이름보다 높거나 낮게 녹음된 샘플(반음 단위). 재생할 때 그만큼 되돌린다 */
 const OFF_PITCH: Partial<Record<SampledInstrument, Record<string, number>>> = {
@@ -117,7 +118,7 @@ async function load(onProgress?: Progress): Promise<SampleBank> {
       const got = await Promise.all(
         notes.map(async (name): Promise<Sample | null> => {
           try {
-            const buffer = await decoder.decodeAudioData(await fetchFile(`${BASE}/${dir}/${name}.mp3`));
+            const buffer = await decoder.decodeAudioData(await fetchFile(`${SAMPLE_BASE}/${dir}/${name}.mp3`));
             return {
               name,
               midi: noteNameToMidi(name) + (OFF_PITCH[id]?.[name] ?? 0),

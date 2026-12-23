@@ -1,5 +1,7 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { measure, noteNameToMidi } from './samples';
+import { SAMPLE_BASE, SAMPLE_PATHS, measure, noteNameToMidi } from './samples';
 import { encodeWav } from './wav';
 
 const SR = 44100;
@@ -42,5 +44,18 @@ describe('저장 파일', () => {
     expect(out.byteLength).toBe(44 + 12);
     expect([v.getUint32(4, true), v.getUint16(22, true), v.getUint32(24, true), v.getUint32(40, true)]).toEqual([48, 2, 44100, 12]);
     expect([...new Int16Array(out, 44)]).toEqual([0, 16384, 32767, -32767, -32767, 0]);
+  });
+});
+
+describe('악기 소리 파일', () => {
+  const root = join(process.cwd(), 'public', SAMPLE_BASE);
+  it('부르는 파일이 모두 우리 사이트에 있고, 안 쓰는 파일은 없다', () => {
+    const have = readdirSync(root, { recursive: true }).map(String).filter((f) => f.endsWith('.mp3'));
+    expect(have.sort()).toEqual([...SAMPLE_PATHS].sort());
+    for (const f of SAMPLE_PATHS) expect(readFileSync(join(root, f)).subarray(0, 3).toString('latin1')).toMatch(/^(ID3|\xff[\xe0-\xff])/);
+  });
+  it('출처 문서에 묶음과 원래 녹음이 다 적혀 있다', () => {
+    const text = readFileSync(join(root, 'CREDITS.txt'), 'utf8');
+    for (const w of ['tonejs-instruments', 'CC BY 3.0', 'VSCO 2', 'flcellogrl', 'University of Iowa']) expect(text).toContain(w);
   });
 });

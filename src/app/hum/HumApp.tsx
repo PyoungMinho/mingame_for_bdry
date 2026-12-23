@@ -12,7 +12,7 @@ import {
 import type { Analysis, Melody } from '@/lib/hum/types';
 import { audioMode, micErrorMessage, openMic, recordSection, wake, type Mic, type RecordHandle } from './audio/recorder';
 import { renderScore } from './audio/render';
-import { SAMPLE_CREDIT, loadSamples } from './audio/samples';
+import { SAMPLE_BASE, loadSamples } from './audio/samples';
 import { keepAwake } from './audio/awake';
 import { saveWav } from './audio/wav';
 import { PitchView, type LivePoint } from './PitchView';
@@ -305,7 +305,8 @@ export function HumApp() {
             </button>
           </div>
           <p className="text-sm text-slate-600">녹음은 이 브라우저 안에서만 쓰고 어디에도 보내지 않아요.</p>
-          <p className="text-xs text-slate-500">악기 소리(약 10MB)를 받아요. 출처: {SAMPLE_CREDIT}</p>
+          <p className="text-xs text-slate-500">시작하면 악기 소리(약 10MB)를 받아요.</p>
+          <SampleCredit />
         </>
       )}
 
@@ -367,6 +368,26 @@ export function HumApp() {
 }
 
 type PlayFn = (list: readonly Clip[]) => number;
+
+/** 악기 소리의 사용 조건(CC BY)이라 이름, 링크, 라이선스를 빼면 안 된다 */
+function SampleCredit() {
+  return (
+    <p className="text-xs text-slate-500">
+      악기 소리:{' '}
+      <a className="underline" href="https://github.com/nbrosowsky/tonejs-instruments" target="_blank" rel="noreferrer">
+        tonejs-instruments
+      </a>{' '}
+      (N. Brosowsky), 첼로 flcellogrl,{' '}
+      <a className="underline" href="https://creativecommons.org/licenses/by/3.0/deed.ko" target="_blank" rel="noreferrer">
+        CC BY 3.0
+      </a>
+      , 음높이와 길이를 바꿔 씀.{' '}
+      <a className="underline" href={`${SAMPLE_BASE}/CREDITS.txt`} target="_blank" rel="noreferrer">
+        전체 출처
+      </a>
+    </p>
+  );
+}
 
 function RecordScreen({
   index, getMic, existing, earphones, audio, play, stopAll, busy, onError, onTake, onNext, onLeave, leaveLabel, isLast,
@@ -752,6 +773,7 @@ function ShowScreen({
         </button>
       </div>
       <p className="text-sm text-slate-600">소리가 안 들리면 폰의 무음 모드를 꺼 주세요.</p>
+      <SampleCredit />
       <section className="space-y-3">
         <h2 className="text-base font-semibold">장면별로 보기</h2>
         <p className="text-sm text-slate-600">회색 선이 부른 음, 파란 막대가 악기가 연주한 음이에요.</p>

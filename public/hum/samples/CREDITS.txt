@@ -1,0 +1,16 @@
+콧노래 영화음악(/hum)에 쓰는 악기 소리의 출처
+
+묶음: tonejs-instruments, 정리 Nicholaus P. Brosowsky
+  https://github.com/nbrosowsky/tonejs-instruments
+  CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+
+원래 녹음 (묶음의 sample-source-info.txt 기준)
+  piano, violin, contrabass  VSCO 2 Community Edition (Versilian Studios), CC0 1.0
+                             https://github.com/sgossner/VSCO-2-CE
+  cello                      "real cello notes" by flcellogrl (Freesound), CC BY
+                             https://freesound.org/people/flcellogrl/packs/12408/
+  guitar-acoustic            University of Iowa Musical Instrument Samples
+                             https://theremin.music.uiowa.edu/MIS.html
+
+파일은 고치지 않고 그대로 올렸다. 화면에서 재생할 때 길이, 크기, 음높이를 바꾸고 울림을 더한다.
+받은 날: 2026-12-23 (53개, 10,547,918바이트)
