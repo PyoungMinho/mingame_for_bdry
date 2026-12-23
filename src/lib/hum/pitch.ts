@@ -226,7 +226,7 @@ function staircase(values: number[], tuning: number): [number, number][] {
 
 /** 크기가 이만큼 아래로 꺼졌다 살아나면 새 음으로 본다 */
 const DIP_ALL = 0.55;
-const DIP_BRIGHT = 0.5;
+const DIP_BRIGHT = 0.58;
 /** 양옆 이만큼(200ms)의 가장 큰 자리와 견준다 */
 const DIP_SPAN = 20;
 

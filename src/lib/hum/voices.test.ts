@@ -8,6 +8,8 @@ import type { Melody } from './types';
 /** 실제로 나올 법한 소리들을 만들어 넣어 본다 */
 const SR = 44100;
 const N = Math.floor((SECTION_SEC + 0.3) * SR);
+/** 입을 다물었을 때 남는 높은 소리의 비율 */
+const MOUTH = 0.3;
 const rnd = seeded(3);
 const room = (level = 0.002) => Float32Array.from({ length: N }, () => (rnd() * 2 - 1) * level);
 
@@ -62,6 +64,18 @@ describe('여러 가지로 불러 보기', () => {
     const x = room();
     [57, 60].forEach((p, k) => sing(x, k * 8, 7, (t) => p - 0.12 * t));
     expect(read(x).notes).toHaveLength(2);
+  });
+  it('"음음음"처럼 크기는 그대로인데 입만 다물었다 열어도 음이 나뉜다', () => {
+    const x = room(0.0005);
+    let phase = 0;
+    for (let i = 0; i < 8 * SEC_PER_BEAT * SR; i++) {
+      phase += midiToHz(55) / SR;
+      // 박마다 0.12초 동안 높은 소리가 줄었다가 돌아온다
+      const near = Math.abs((i / SR / SEC_PER_BEAT + 0.5) % 1 - 0.5) * SEC_PER_BEAT;
+      const open = MOUTH + (1 - MOUTH) * Math.min(1, near / 0.06);
+      x[i]! += 0.2 * (Math.sin(2 * Math.PI * phase) + 0.3 * open * Math.sin(2 * Math.PI * 9 * phase));
+    }
+    expect(read(x).notes).toHaveLength(8);
   });
   it('박자 소리만 새어 들어오면 아무 음도 만들지 않는다', () => {
     const x = room(0.0008);

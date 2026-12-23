@@ -12,6 +12,9 @@ const DESCRIPTION = '전 애인 결혼식에 왔다. 장면마다 흥얼거리�
 export const metadata: Metadata = {
   metadataBase: new URL('https://project-orsrw.vercel.app'),
   applicationName: TITLE,
+  authors: [{ name: TITLE }],
+  creator: TITLE,
+  appleWebApp: { title: TITLE },
   keywords: ['콧노래', '허밍', '영화음악'],
   title: { absolute: TITLE },
   description: DESCRIPTION,

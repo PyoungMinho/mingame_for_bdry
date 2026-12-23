@@ -553,6 +553,10 @@ function RecordScreen({
             ? '회색 선이 부른 음, 파란 막대가 악기가 연주할 음이에요.'
             : `이 장면에 깔릴 음악을 흥얼거려 주세요. ${name} 소리로 바꿔 드려요.`}
         </p>
+        {/* 녹음 중에 사라지면 아래 버튼이 튀어서, 결과가 나올 때까지 둔다 */}
+        {state !== 'review' && (
+          <p className="text-sm text-slate-600">"따라라"처럼 소리를 끊어 부르면 박자가 더 잘 살아요. "으악!" 하고 소리치면 북소리가 돼요.</p>
+        )}
       </header>
 
       <div className="relative">
